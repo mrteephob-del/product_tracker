@@ -89,8 +89,22 @@ export function extractSlugInfoFromUrl(url) {
 export function parseSizeAndUnit(text = '') {
   if (!text) return { sizeText: '', sizeQuantity: null, sizeUnit: '' };
 
-  // Normalize Thai digits if any
-  const normalized = text.replace(/[๐-๙]/g, (d) => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d)));
+  // Strip sold counts, stock/inventory counts, and minimum-purchase clauses so they are never mistaken for pack size
+  const sanitized = text
+    .replace(/[๐-๙]/g, (d) => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d)))
+    .replace(/(?:ขายแล้ว|ขายไป|จำหน่ายแล้ว|sold)\s*[:：]?\s*\d+(?:[.,]\d+)?\s*(?:หมื่น|พัน|แสน|ล้าน|k|m)?\s*(?:ชิ้น|คู่|ชุด|อัน|ขวด|กล่อง|ซอง|pcs?)?/gi, ' ')
+    .replace(/\d+(?:[.,]\d+)?\s*(?:หมื่น|พัน|แสน|ล้าน|k|m)?\s*(?:ชิ้นที่ขายแล้ว|ขายแล้ว|sold)/gi, ' ')
+    .replace(/(?:มีสินค้าทั้งหมด|สินค้าคงเหลือ|คงเหลือ|คลัง|สต็อก|สต๊อก|in stock|available|pieces available)\s*[:：]?\s*\d+(?:,\d{3})*\s*(?:ชิ้น|คู่|ชุด|อัน|ขวด|กล่อง|ซอง|pcs?)?/gi, ' ')
+    .replace(/(?:ซื้อขั้นต่ำ|ขั้นต่ำ|จำกัดไม่เกิน|จำกัด)\s*\d+\s*(?:ชิ้น|คู่|ชุด|อัน|ขวด|กล่อง|ซอง)/gi, ' ');
+
+  // Filter out whole lines that are obviously UI stock/quantity/review counters
+  const normalized = sanitized
+    .split(/\r?\n/)
+    .filter(
+      (line) =>
+        !/^\s*(?:จำนวน|คลัง|สต็อก|มีสินค้าทั้งหมด|ขายแล้ว|รีวิว|คะแนน)\b/i.test(line)
+    )
+    .join('\n');
 
   // Pattern 1: Pack multiplier e.g. "แพ็ค 3", "x 12 ซอง", "10 ซอง x 15 กรัม"
   const multiSachetMatch = normalized.match(
@@ -513,9 +527,9 @@ export function parseRawTextHeuristics(rawText = '', urlHint = '', platformHint 
   const { normalPrice, promoPrice } = parsePricesFromText(rawText);
   const discountPercent = parseDiscountPercent(rawText, normalPrice, promoPrice);
   const promoDetails = parsePromoDetails(rawText);
-  const { sizeText, sizeQuantity, sizeUnit } = parseSizeAndUnit(
-    `${productName}\n${rawText}`
-  );
+  const titleSize = parseSizeAndUnit(productName);
+  const { sizeText, sizeQuantity, sizeUnit } =
+    titleSize.sizeQuantity !== null ? titleSize : parseSizeAndUnit(rawText);
   const rating = parseRating(rawText);
   const soldCount = parseThaiSoldCount(rawText);
   const shopName = parseShopName(rawText);
