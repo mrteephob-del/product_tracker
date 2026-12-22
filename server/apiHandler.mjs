@@ -107,6 +107,7 @@ export async function handleApiRequest(req, res) {
       const result = await extractFromImage({
         imageBase64: body.imageBase64 || '',
         mimeType: body.mimeType || 'image/png',
+        images: Array.isArray(body.images) ? body.images : [],
         url: body.url || '',
         platformHint: body.platformHint || '',
         aiConfig: body.aiConfig || {},

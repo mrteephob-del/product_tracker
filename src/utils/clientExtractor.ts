@@ -479,6 +479,7 @@ const AI_EXTRACTION_PROMPT = `คุณคือผู้เชี่ยวช�
 async function callClientAI(params: {
   settings: AppSettings;
   text?: string;
+  images?: { base64: string; mimeType: string }[];
   imageBase64?: string;
   mimeType?: string;
 }) {
@@ -490,18 +491,23 @@ async function callClientAI(params: {
     params.settings.aiModel.trim() ||
     (provider === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash');
 
+  const imageList =
+    Array.isArray(params.images) && params.images.length > 0
+      ? params.images
+      : params.imageBase64
+        ? [{ base64: params.imageBase64, mimeType: params.mimeType || 'image/png' }]
+        : [];
+
   let raw: Record<string, unknown> | null = null;
 
   if (provider === 'openai') {
     const userContent: unknown[] = [];
     if (params.text) userContent.push({ type: 'text', text: params.text });
-    if (params.imageBase64) {
-      const pure = params.imageBase64.includes(',')
-        ? params.imageBase64.split(',')[1]
-        : params.imageBase64;
+    for (const img of imageList) {
+      const pure = img.base64.includes(',') ? img.base64.split(',')[1] : img.base64;
       userContent.push({
         type: 'image_url',
-        image_url: { url: `data:${params.mimeType || 'image/png'};base64,${pure}` },
+        image_url: { url: `data:${img.mimeType || 'image/png'};base64,${pure}` },
       });
     }
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -526,12 +532,10 @@ async function callClientAI(params: {
   } else {
     const parts: unknown[] = [{ text: AI_EXTRACTION_PROMPT }];
     if (params.text) parts.push({ text: `\n--- ข้อมูลสินค้า ---\n${params.text}` });
-    if (params.imageBase64) {
-      const pure = params.imageBase64.includes(',')
-        ? params.imageBase64.split(',')[1]
-        : params.imageBase64;
+    for (const img of imageList) {
+      const pure = img.base64.includes(',') ? img.base64.split(',')[1] : img.base64;
       parts.push({
-        inline_data: { mime_type: params.mimeType || 'image/png', data: pure },
+        inline_data: { mime_type: img.mimeType || 'image/png', data: pure },
       });
     }
     const res = await fetch(
@@ -612,11 +616,12 @@ export function clientExtractUrl(rawUrl: string): ExtractionResponse {
     status: 'blocked',
     source: 'url',
     suggestFallback: true,
-    message: `${
-      platform === 'tiktok' ? 'TikTok Shop' : 'Shopee'
-    } บล็อกการดึงข้อมูลจากลิงก์โดยตรง${
-      slug.productName ? ' — ระบบแกะชื่อสินค้าจากลิงก์ไว้ให้เบื้องต้นแล้ว' : ''
-    } แนะนำให้ใช้ปุ่มดึง 1 คลิก (Bookmarklet) หรือ Smart Fallback ด้านล่างเพื่อดึงข้อมูลครบทุกฟิลด์`,
+    message:
+      platform === 'tiktok'
+        ? 'TikTok Shop ใช้งานผ่านแอปมือถือเป็นหลัก จึงไม่สามารถดึงข้อมูลจากลิงก์โดยตรงได้ — แนะนำให้อัปโหลดรูปแคปหน้าจอจากแอป TikTok (อัปโหลดได้สูงสุด 4 รูปพร้อมกัน) เพื่อให้ AI แกะข้อมูลครบทุกฟิลด์'
+        : `Shopee บล็อกการดึงข้อมูลจากลิงก์โดยตรง${
+            slug.productName ? ' — ระบบแกะชื่อสินค้าจากลิงก์ไว้ให้เบื้องต้นแล้ว' : ''
+          } แนะนำให้ใช้ปุ่มดึง 1 คลิก (Bookmarklet) หรือ Smart Fallback ด้านล่างเพื่อดึงข้อมูลครบทุกฟิลด์`,
     data: {
       productName: slug.productName || '',
       platform,
@@ -780,12 +785,19 @@ export async function clientExtractText(params: {
 }
 
 export async function clientExtractImage(params: {
-  imageBase64: string;
-  mimeType: string;
+  imageBase64?: string;
+  mimeType?: string;
+  images?: { base64: string; mimeType: string }[];
   url?: string;
   platformHint?: Platform | null;
   settings: AppSettings;
 }): Promise<ExtractionResponse> {
+  const imageList =
+    Array.isArray(params.images) && params.images.length > 0
+      ? params.images.slice(0, 4)
+      : params.imageBase64
+        ? [{ base64: params.imageBase64, mimeType: params.mimeType || 'image/png' }]
+        : [];
   const url = normalizeUrl(params.url || '');
   const detected =
     params.platformHint ||
@@ -796,7 +808,7 @@ export async function clientExtractImage(params: {
       status: 'needs_ai_key',
       source: 'image',
       message:
-        'ยังไม่ได้ตั้งค่า AI API Key (Gemini หรือ OpenAI) สำหรับอ่านรูปแคปหน้าจออัตโนมัติ — คุณสามารถตั้งค่า Gemini API Key ในปุ่ม "ตั้งค่า" ด้านบน หรือกด "เปิดฟอร์มพร้อมดูรูปประกอบ" เพื่อกรอกข้อมูลจากรูปภาพได้ทันที',
+        'ยังไม่ได้ตั้งค่า AI API Key (Gemini ฟรี หรือ OpenAI) สำหรับอ่านรูปแคปหน้าจออัตโนมัติ — คุณสามารถตั้งค่า Gemini API Key ในปุ่ม "ตั้งค่า" ด้านบน หรือกด "เปิดฟอร์มพร้อมดูรูปประกอบ" เพื่อกรอกข้อมูลจากรูปภาพได้ทันที',
       data: {
         productName: extractSlugInfoFromUrl(url).productName || '',
         platform: detected,
@@ -821,14 +833,13 @@ export async function clientExtractImage(params: {
   try {
     const aiRes = await callClientAI({
       settings: params.settings,
-      text: url ? `ลิงก์สินค้าอ้างอิง: ${url}` : '',
-      imageBase64: params.imageBase64,
-      mimeType: params.mimeType,
+      text: `${url ? `ลิงก์สินค้าอ้างอิง: ${url}\n` : ''}วิเคราะห์รูปแคปหน้าจอสินค้าทั้งหมด (${imageList.length} รูป) แล้วรวมข้อมูลเป็นสินค้าชิ้นเดียวให้ครบทุกฟิลด์ (ชื่อ ราคาปกติ/โปร ส่วนลด ขนาด ยอดขาย รีวิว ชื่อร้าน ข้อมูลจำเพาะ และรายละเอียดสินค้า)`,
+      images: imageList,
     });
     return {
       status: 'success',
       source: 'image-ai',
-      message: `แกะข้อมูลจากรูปภาพด้วย AI (${aiRes?.provider?.toUpperCase()}) เรียบร้อยแล้ว กรุณาตรวจสอบก่อนบันทึก`,
+      message: `แกะข้อมูลจากรูปภาพ ${imageList.length} รูปด้วย AI (${aiRes?.provider?.toUpperCase()}) เรียบร้อยแล้ว กรุณาตรวจสอบก่อนบันทึก`,
       data: {
         ...(aiRes?.data || {}),
         productUrl: url,

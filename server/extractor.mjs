@@ -663,16 +663,23 @@ export function resolveAiConfig(reqConfig = {}) {
   return null;
 }
 
-async function callGemini({ apiKey, model, text, imageBase64, mimeType }) {
+async function callGemini({ apiKey, model, text, images = [], imageBase64, mimeType }) {
   const parts = [{ text: AI_EXTRACTION_PROMPT }];
   if (text) {
     parts.push({ text: `\n--- ข้อมูลสินค้า ---\n${text}` });
   }
-  if (imageBase64) {
+  const imageList =
+    Array.isArray(images) && images.length > 0
+      ? images
+      : imageBase64
+        ? [{ base64: imageBase64, mimeType: mimeType || 'image/png' }]
+        : [];
+  for (const img of imageList) {
+    const pure = img.base64.includes(',') ? img.base64.split(',')[1] : img.base64;
     parts.push({
       inline_data: {
-        mime_type: mimeType || 'image/png',
-        data: imageBase64,
+        mime_type: img.mimeType || 'image/png',
+        data: pure,
       },
     });
   }
@@ -705,16 +712,23 @@ async function callGemini({ apiKey, model, text, imageBase64, mimeType }) {
   return JSON.parse(cleaned);
 }
 
-async function callOpenAI({ apiKey, model, text, imageBase64, mimeType }) {
+async function callOpenAI({ apiKey, model, text, images = [], imageBase64, mimeType }) {
   const userContent = [];
   if (text) {
     userContent.push({ type: 'text', text: `ข้อมูลสินค้า:\n${text}` });
   }
-  if (imageBase64) {
+  const imageList =
+    Array.isArray(images) && images.length > 0
+      ? images
+      : imageBase64
+        ? [{ base64: imageBase64, mimeType: mimeType || 'image/png' }]
+        : [];
+  for (const img of imageList) {
+    const pure = img.base64.includes(',') ? img.base64.split(',')[1] : img.base64;
     userContent.push({
       type: 'image_url',
       image_url: {
-        url: `data:${mimeType || 'image/png'};base64,${imageBase64}`,
+        url: `data:${img.mimeType || 'image/png'};base64,${pure}`,
       },
     });
   }
@@ -747,14 +761,14 @@ async function callOpenAI({ apiKey, model, text, imageBase64, mimeType }) {
   return JSON.parse(contentText);
 }
 
-async function extractWithAI({ text, imageBase64, mimeType, aiConfig }) {
+async function extractWithAI({ text, images, imageBase64, mimeType, aiConfig }) {
   const resolved = resolveAiConfig(aiConfig);
   if (!resolved) return null;
 
   const raw =
     resolved.provider === 'openai'
-      ? await callOpenAI({ ...resolved, text, imageBase64, mimeType })
-      : await callGemini({ ...resolved, text, imageBase64, mimeType });
+      ? await callOpenAI({ ...resolved, text, images, imageBase64, mimeType })
+      : await callGemini({ ...resolved, text, images, imageBase64, mimeType });
 
   return {
     data: sanitizeAiJson(raw),
@@ -1213,11 +1227,19 @@ export async function extractFromText({
 export async function extractFromImage({
   imageBase64 = '',
   mimeType = 'image/png',
+  images = [],
   url = '',
   platformHint = '',
   aiConfig = {},
 }) {
-  if (!imageBase64) {
+  const imageList =
+    Array.isArray(images) && images.length > 0
+      ? images.slice(0, 4)
+      : imageBase64
+        ? [{ base64: imageBase64, mimeType }]
+        : [];
+
+  if (imageList.length === 0) {
     return {
       status: 'error',
       source: 'image',
@@ -1240,7 +1262,7 @@ export async function extractFromImage({
       status: 'needs_ai_key',
       source: 'image',
       message:
-        'ยังไม่ได้ตั้งค่า AI API Key (Gemini หรือ OpenAI) สำหรับอ่านรูปแคปหน้าจออัตโนมัติ — คุณสามารถตั้งค่า Gemini API Key ในปุ่ม "ตั้งค่า" ด้านบน หรือกด "เปิดฟอร์มพร้อมดูรูปประกอบ" เพื่อกรอกข้อมูลจากรูปภาพได้ทันที',
+        'ยังไม่ได้ตั้งค่า AI API Key (Gemini ฟรี หรือ OpenAI) สำหรับอ่านรูปแคปหน้าจออัตโนมัติ — ตั้งค่า Gemini Key ในปุ่ม "ตั้งค่า" ด้านบน หรือกด "เปิดฟอร์มพร้อมดูรูปประกอบ" เพื่อกรอกข้อมูลได้ทันที',
       data: {
         productName: extractSlugInfoFromUrl(normalizedUrl).productName || '',
         platform: detectedPlatform,
@@ -1256,17 +1278,16 @@ export async function extractFromImage({
         rating: null,
         soldCount: null,
         shopName: '',
+        specifications: [],
+        description: '',
       },
     };
   }
 
   try {
-    // Strip data URL prefix if present
-    const pureBase64 = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
     const aiRes = await extractWithAI({
-      text: normalizedUrl ? `ลิงก์สินค้าอ้างอิง: ${normalizedUrl}` : '',
-      imageBase64: pureBase64,
-      mimeType,
+      text: `${normalizedUrl ? `ลิงก์สินค้าอ้างอิง: ${normalizedUrl}\n` : ''}วิเคราะห์รูปแคปหน้าจอสินค้าทั้งหมด (${imageList.length} รูป) แล้วรวมข้อมูลเป็นสินค้าชิ้นเดียวให้ครบทุกฟิลด์ (ชื่อ ราคาปกติ/โปร ส่วนลด ขนาด ยอดขาย รีวิว ชื่อร้าน ข้อมูลจำเพาะ และรายละเอียดสินค้า)`,
+      images: imageList,
       aiConfig,
     });
 
@@ -1281,7 +1302,7 @@ export async function extractFromImage({
     return {
       status: 'success',
       source: 'image-ai',
-      message: `แกะข้อมูลจากรูปภาพด้วย AI (${aiRes.provider.toUpperCase()}) เรียบร้อยแล้ว กรุณาตรวจสอบก่อนบันทึก`,
+      message: `แกะข้อมูลจากรูปภาพ ${imageList.length} รูปด้วย AI (${aiRes.provider.toUpperCase()}) เรียบร้อยแล้ว กรุณาตรวจสอบก่อนบันทึก`,
       data,
     };
   } catch (err) {
@@ -1304,6 +1325,8 @@ export async function extractFromImage({
         rating: null,
         soldCount: null,
         shopName: '',
+        specifications: [],
+        description: '',
       },
     };
   }

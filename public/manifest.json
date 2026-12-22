@@ -1,0 +1,17 @@
+{
+  "name": "PriceLens — Competitor Product Tracker",
+  "short_name": "PriceLens",
+  "description": "เก็บและเปรียบเทียบราคาคู่แข่ง Shopee และ TikTok Shop",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FAF8F4",
+  "theme_color": "#FAF8F4",
+  "icons": [
+    {
+      "src": "./logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
