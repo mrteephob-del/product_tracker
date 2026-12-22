@@ -1058,6 +1058,7 @@ export async function extractFromText({
   specificationsHint = null,
   specsTextHint = '',
   imageUrl = '',
+  imagesHint = null,
   ldHint = null,
   fromBookmarklet = false,
   aiConfig = {},
@@ -1105,6 +1106,16 @@ export async function extractFromText({
   }
   if (imageUrl) {
     heuristic.imageUrl = imageUrl;
+  } else if (ldHint?.image) {
+    heuristic.imageUrl = String(ldHint.image);
+  }
+  if (Array.isArray(imagesHint) && imagesHint.length > 0) {
+    heuristic.images = imagesHint.filter((s) => typeof s === 'string' && /^https?:\/\//i.test(s)).slice(0, 6);
+    if (!heuristic.imageUrl) heuristic.imageUrl = heuristic.images[0] || '';
+  } else if (heuristic.imageUrl) {
+    heuristic.images = [heuristic.imageUrl];
+  } else {
+    heuristic.images = [];
   }
   if (ldHint && typeof ldHint === 'object') {
     if (ldHint.name && !cleanTitleHint) {
@@ -1165,6 +1176,7 @@ export async function extractFromText({
               : aiRes.data.description || heuristic.description || '',
           productUrl: normalizeUrl(url || heuristic.productUrl),
           imageUrl: imageUrl || heuristic.imageUrl || '',
+          images: heuristic.images || [],
         };
         if (platformHint && platformHint !== 'unknown') {
           finalData.platform = platformHint;

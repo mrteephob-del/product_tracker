@@ -7,6 +7,7 @@ import {
   getEffectivePrice,
 } from '../utils/format';
 import { PlatformBadge } from './PlatformBadge';
+import { ProductThumbnail } from './ProductThumbnail';
 
 interface CompareModalProps {
   products: CompetitorProduct[];
@@ -73,12 +74,21 @@ export function CompareModal({ products, onClose }: CompareModalProps) {
                   </th>
                   {products.map((p) => (
                     <th key={p.id} className="py-4 px-4 min-w-[200px] align-top">
-                      <PlatformBadge platform={p.platform} />
-                      <div className="font-semibold text-[#1F1D1A] mt-2 leading-snug line-clamp-2">
-                        {p.productName}
-                      </div>
-                      <div className="text-xs font-normal text-[#7D756B] mt-1">
-                        {p.shopName || 'ไม่ระบุร้านค้า'}
+                      <div className="flex items-start gap-2.5">
+                        <ProductThumbnail
+                          src={p.imageUrl}
+                          alt={p.productName}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <PlatformBadge platform={p.platform} />
+                          <div className="font-semibold text-[#1F1D1A] mt-1.5 leading-snug line-clamp-2">
+                            {p.productName}
+                          </div>
+                          <div className="text-xs font-normal text-[#7D756B] mt-1 truncate">
+                            {p.shopName || 'ไม่ระบุร้านค้า'}
+                          </div>
+                        </div>
                       </div>
                     </th>
                   ))}

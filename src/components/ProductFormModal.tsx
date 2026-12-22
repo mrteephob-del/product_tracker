@@ -19,6 +19,7 @@ import {
   calcPricePerUnit,
   formatPricePerUnit,
 } from '../utils/format';
+import { ProductThumbnail } from './ProductThumbnail';
 
 interface ProductFormModalProps {
   draft: ProductDraft | null;
@@ -249,7 +250,55 @@ export function ProductFormModal({
               {/* Section 1: Basic Info */}
               <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5 space-y-4">
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#8C8479]">
-                  ข้อมูลสินค้าและร้านค้า
+                  ข้อมูลสินค้า รูปภาพ และร้านค้า
+                </div>
+
+                {/* Product Image Preview & URL / Gallery Selector */}
+                <div className="flex flex-col sm:flex-row items-start gap-3.5 p-3 rounded-2xl bg-[#FAF8F4] border border-[#EFEAE1]">
+                  <ProductThumbnail
+                    src={form.imageUrl}
+                    alt={form.productName || 'Product image'}
+                    size="lg"
+                  />
+                  <div className="flex-1 w-full min-w-0 space-y-2">
+                    <label className="block text-xs font-medium text-[#423E38]">
+                      รูปภาพสินค้า (URL)
+                    </label>
+                    <input
+                      type="url"
+                      value={form.imageUrl || ''}
+                      onChange={(e) => updateField('imageUrl', e.target.value)}
+                      placeholder="https://down-th.img.susercontent.com/file/..."
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#E3DCD0] text-xs text-[#1F1D1A] placeholder:text-[#A59D92] focus:outline-none focus:border-[#B85D3B]"
+                    />
+                    {form.images && form.images.length > 1 && (
+                      <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                        <span className="text-[11px] text-[#837B70] mr-1">
+                          เลือกภาพปก ({form.images.length} รูป):
+                        </span>
+                        {form.images.map((imgUrl, idx) => (
+                          <button
+                            key={imgUrl}
+                            type="button"
+                            onClick={() => updateField('imageUrl', imgUrl)}
+                            className={`rounded-lg overflow-hidden border-2 transition-all ${
+                              form.imageUrl === imgUrl
+                                ? 'border-[#B85D3B] ring-2 ring-[#B85D3B]/20'
+                                : 'border-[#E6DFD4] opacity-75 hover:opacity-100'
+                            }`}
+                            title={`เลือกภาพที่ ${idx + 1} เป็นภาพปก`}
+                          >
+                            <img
+                              src={imgUrl}
+                              alt={`ตัวเลือกภาพ ${idx + 1}`}
+                              referrerPolicy="no-referrer"
+                              className="w-9 h-9 object-cover bg-white"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div>

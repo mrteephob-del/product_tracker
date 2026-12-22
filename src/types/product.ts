@@ -36,6 +36,7 @@ export interface CompetitorProduct {
   tags: string[];
   notes: string;
   imageUrl?: string;
+  images?: string[];
   source: ExtractionSource;
   createdAt: string;
   updatedAt: string;
@@ -63,6 +64,7 @@ export interface ProductDraft {
   tags: string[];
   notes: string;
   imageUrl?: string;
+  images?: string[];
   screenshotPreview?: string;
   source: ExtractionSource;
 }

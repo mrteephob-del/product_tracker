@@ -32,6 +32,7 @@ import {
   getEffectivePrice,
 } from '../utils/format';
 import { PlatformBadge } from './PlatformBadge';
+import { ProductThumbnail } from './ProductThumbnail';
 
 interface ProductTableProps {
   products: CompetitorProduct[];
@@ -72,6 +73,22 @@ export function ProductTable({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [expandedDescIds, setExpandedDescIds] = useState<string[]>([]);
   const [copiedDescId, setCopiedDescId] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{
+    title: string;
+    images: string[];
+    activeIdx: number;
+  } | null>(null);
+
+  function openLightbox(p: CompetitorProduct) {
+    const imgs =
+      p.images && p.images.length > 0
+        ? Array.from(new Set([p.imageUrl, ...p.images].filter((v): v is string => Boolean(v))))
+        : p.imageUrl
+          ? [p.imageUrl]
+          : [];
+    if (imgs.length === 0) return;
+    setLightbox({ title: p.productName, images: imgs, activeIdx: 0 });
+  }
 
   function toggleDesc(id: string) {
     setExpandedDescIds((prev) =>
@@ -380,8 +397,14 @@ export function ProductTable({
                         </td>
 
                         {/* Product & Shop */}
-                        <td className="py-4 px-3 align-top max-w-[340px]">
-                          <div className="flex items-start gap-2">
+                        <td className="py-4 px-3 align-top max-w-[380px]">
+                          <div className="flex items-start gap-3">
+                            <ProductThumbnail
+                              src={p.imageUrl}
+                              alt={p.productName}
+                              size="sm"
+                              onClick={p.imageUrl ? () => openLightbox(p) : undefined}
+                            />
                             <div className="min-w-0 flex-1">
                               <div className="font-medium text-[#1F1D1A] leading-snug line-clamp-2">
                                 {p.productName}
@@ -673,16 +696,24 @@ export function ProductTable({
                       )}
                     </div>
 
-                    <div>
-                      <h3 className="text-sm font-semibold text-[#1F1D1A] leading-snug line-clamp-2">
-                        {p.productName}
-                      </h3>
-                      {p.shopName && (
-                        <div className="text-xs text-[#7D756B] mt-1 flex items-center gap-1">
-                          <Store className="w-3.5 h-3.5 text-[#A49B8E]" />
-                          <span className="truncate">{p.shopName}</span>
-                        </div>
-                      )}
+                    <div className="flex items-start gap-3">
+                      <ProductThumbnail
+                        src={p.imageUrl}
+                        alt={p.productName}
+                        size="md"
+                        onClick={p.imageUrl ? () => openLightbox(p) : undefined}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-sm font-semibold text-[#1F1D1A] leading-snug line-clamp-2">
+                          {p.productName}
+                        </h3>
+                        {p.shopName && (
+                          <div className="text-xs text-[#7D756B] mt-1 flex items-center gap-1">
+                            <Store className="w-3.5 h-3.5 text-[#A49B8E] shrink-0" />
+                            <span className="truncate">{p.shopName}</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     {/* Price & Unit Box */}
@@ -843,6 +874,64 @@ export function ProductTable({
             })}
           </div>
         </>
+      )}
+      {/* Image Gallery Lightbox */}
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F1D1A]/70 backdrop-blur-xs"
+          onClick={() => setLightbox(null)}
+        >
+          <div
+            className="w-full max-w-xl bg-white rounded-3xl border border-[#E6DFD4] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-[#EFEAE1] flex items-center justify-between gap-3">
+              <div className="text-xs sm:text-sm font-medium text-[#1F1D1A] truncate">
+                {lightbox.title}
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightbox(null)}
+                className="p-1.5 rounded-xl text-[#7D756B] hover:text-[#1F1D1A] hover:bg-[#F4EFE7]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 bg-[#FAF8F4] flex items-center justify-center">
+              <img
+                src={lightbox.images[lightbox.activeIdx]}
+                alt={lightbox.title}
+                referrerPolicy="no-referrer"
+                className="max-h-[65vh] w-auto object-contain rounded-2xl bg-white border border-[#EAE3D7]"
+              />
+            </div>
+            {lightbox.images.length > 1 && (
+              <div className="px-4 py-3 bg-white border-t border-[#EFEAE1] flex items-center justify-center gap-2 flex-wrap">
+                {lightbox.images.map((imgUrl, idx) => (
+                  <button
+                    key={imgUrl}
+                    type="button"
+                    onClick={() =>
+                      setLightbox((cur) => (cur ? { ...cur, activeIdx: idx } : null))
+                    }
+                    className={`rounded-xl overflow-hidden border-2 transition-all ${
+                      lightbox.activeIdx === idx
+                        ? 'border-[#B85D3B]'
+                        : 'border-[#E6DFD4] opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`รูปที่ ${idx + 1}`}
+                      referrerPolicy="no-referrer"
+                      className="w-12 h-12 object-cover bg-white"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );

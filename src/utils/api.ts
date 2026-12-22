@@ -76,6 +76,7 @@ export async function extractProductByText(params: {
   specificationsHint?: ProductSpecification[] | null;
   specsTextHint?: string;
   imageUrl?: string;
+  imagesHint?: string[] | null;
   ldHint?: Record<string, unknown> | null;
   fromBookmarklet?: boolean;
   settings: AppSettings;
@@ -92,6 +93,7 @@ export async function extractProductByText(params: {
       specificationsHint: params.specificationsHint || null,
       specsTextHint: params.specsTextHint || '',
       imageUrl: params.imageUrl || '',
+      imagesHint: params.imagesHint || null,
       ldHint: params.ldHint || null,
       fromBookmarklet: Boolean(params.fromBookmarklet),
       aiConfig: buildAiConfig(params.settings),

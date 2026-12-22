@@ -27,6 +27,7 @@ function mapProductToRow(p: CompetitorProduct, index: number) {
     'รายละเอียดสินค้า': p.description || '',
     'แท็ก': p.tags.join(', '),
     'หมายเหตุ': p.notes || '',
+    'ลิงก์รูปสินค้า': p.imageUrl || '',
     'ลิงก์สินค้า': p.productUrl || '',
     'อัปเดตล่าสุด': formatDateTimeThai(p.updatedAt),
   };
@@ -66,6 +67,7 @@ export async function exportToExcel(products: CompetitorProduct[], filenamePrefi
     { wch: 48 },
     { wch: 22 },
     { wch: 32 },
+    { wch: 40 },
     { wch: 40 },
     { wch: 18 },
   ];
@@ -138,7 +140,7 @@ function doPost(e) {
       "ID", "ชื่อสินค้า", "แพลตฟอร์ม", "ชื่อร้านค้า", "หมวดหมู่",
       "ราคาปกติ", "ราคาโปรโมชั่น", "ส่วนลด (%)", "รายละเอียดโปรโมชั่น",
       "ขนาดบรรจุ", "จำนวนหน่วย", "หน่วย", "ราคาต่อหน่วย",
-      "คะแนนรีวิว", "ยอดขาย", "ข้อมูลจำเพาะของสินค้า", "รายละเอียดสินค้า", "แท็ก", "หมายเหตุ", "ลิงก์สินค้า", "อัปเดตล่าสุด"
+      "คะแนนรีวิว", "ยอดขาย", "ข้อมูลจำเพาะของสินค้า", "รายละเอียดสินค้า", "แท็ก", "หมายเหตุ", "ลิงก์รูปสินค้า", "ลิงก์สินค้า", "อัปเดตล่าสุด"
     ];
 
     const products = Array.isArray(body.products) ? body.products : [];
@@ -166,6 +168,7 @@ function doPost(e) {
         p.description || "",
         Array.isArray(p.tags) ? p.tags.join(", ") : "",
         p.notes || "",
+        p.imageUrl || "",
         p.productUrl || "",
         p.updatedAt || new Date().toISOString()
       ]);

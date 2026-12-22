@@ -216,7 +216,7 @@ Uji Tea House Official Store
                 <div>
                   <div className="font-medium text-[#1F1D1A]">คลิก Bookmark “📌 ส่งเข้า PriceLens” 1 ครั้ง</div>
                   <p className="text-xs text-[#7D756B] mt-0.5">
-                    Bookmarklet จะอ่านชื่อสินค้า ราคาปกติ/โปรโมชั่น ส่วนลด ขนาด ยอดขาย รีวิว ชื่อร้าน, <strong>ข้อมูลจำเพาะของสินค้า</strong> และ <strong>รายละเอียดสินค้า</strong> จากหน้านั้นโดยตรง
+                    Bookmarklet จะอ่านชื่อสินค้า <strong>รูปภาพสินค้า</strong> ราคาปกติ/โปรโมชั่น ส่วนลด ขนาด ยอดขาย รีวิว ชื่อร้าน, <strong>ข้อมูลจำเพาะของสินค้า</strong> และ <strong>รายละเอียดสินค้า</strong> จากหน้านั้นโดยตรง
                   </p>
                 </div>
               </li>

@@ -647,6 +647,7 @@ export async function clientExtractText(params: {
   specificationsHint?: ProductSpecification[] | null;
   specsTextHint?: string;
   imageUrl?: string;
+  imagesHint?: string[] | null;
   ldHint?: Record<string, unknown> | null;
   fromBookmarklet?: boolean;
   settings: AppSettings;
@@ -692,6 +693,16 @@ export async function clientExtractText(params: {
     description = params.ldHint.description.trim();
   }
 
+  const images = Array.isArray(params.imagesHint)
+    ? params.imagesHint.filter((s) => typeof s === 'string' && /^https?:\/\//i.test(s)).slice(0, 6)
+    : [];
+  const primaryImage =
+    params.imageUrl ||
+    images[0] ||
+    (typeof params.ldHint?.image === 'string' ? params.ldHint.image : '');
+  const finalImages =
+    images.length > 0 ? images : primaryImage ? [primaryImage] : [];
+
   let finalData = {
     productName,
     platform: detected,
@@ -710,7 +721,8 @@ export async function clientExtractText(params: {
     specifications,
     description,
     category: '',
-    imageUrl: params.imageUrl || '',
+    imageUrl: primaryImage,
+    images: finalImages,
   };
 
   let usedAI = false;

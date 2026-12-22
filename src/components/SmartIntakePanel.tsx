@@ -124,6 +124,7 @@ export function SmartIntakePanel({
       tags: Array.isArray(d.tags) ? d.tags : [],
       notes: d.notes || '',
       imageUrl: d.imageUrl || '',
+      images: Array.isArray(d.images) ? d.images : d.imageUrl ? [d.imageUrl] : [],
       screenshotPreview: screenshotDataUrl,
       source: (res.source as ProductDraft['source']) || fallbackSource,
     };

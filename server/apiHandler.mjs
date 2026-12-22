@@ -93,6 +93,7 @@ export async function handleApiRequest(req, res) {
         specificationsHint: body.specificationsHint || null,
         specsTextHint: body.specsTextHint || '',
         imageUrl: body.imageUrl || '',
+        imagesHint: body.imagesHint || null,
         ldHint: body.ldHint || null,
         fromBookmarklet: Boolean(body.fromBookmarklet),
         aiConfig: body.aiConfig || {},

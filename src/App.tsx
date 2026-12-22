@@ -111,12 +111,21 @@ export default function App() {
           specificationsHint: clip.specs && clip.specs.length > 0 ? clip.specs : null,
           specsTextHint: clip.specsText || '',
           imageUrl: clip.i,
+          imagesHint: clip.imgs && clip.imgs.length > 0 ? clip.imgs : null,
           ldHint: clip.ld || null,
           fromBookmarklet: true,
           settings: settingsRef.current,
         });
 
         const d = res.data || {};
+        const mergedImages =
+          Array.isArray(d.images) && d.images.length > 0
+            ? d.images
+            : clip.imgs && clip.imgs.length > 0
+              ? clip.imgs
+              : d.imageUrl || clip.i
+                ? [d.imageUrl || clip.i || '']
+                : [];
         setDraftBanner(
           res.message || 'ดึงข้อมูลจาก Bookmarklet เรียบร้อยแล้ว กรุณาตรวจสอบก่อนบันทึก'
         );
@@ -142,7 +151,8 @@ export default function App() {
           category: d.category || '',
           tags: Array.isArray(d.tags) ? d.tags : [],
           notes: d.notes || '',
-          imageUrl: d.imageUrl || clip.i || '',
+          imageUrl: d.imageUrl || clip.i || mergedImages[0] || '',
+          images: mergedImages,
           source: 'bookmarklet',
         });
         showToast('รับข้อมูลสินค้าจาก Bookmarklet เรียบร้อยแล้ว');
@@ -247,6 +257,7 @@ export default function App() {
                 tags: draft.tags,
                 notes: draft.notes,
                 imageUrl: draft.imageUrl,
+                images: draft.images,
                 updatedAt: now,
               }
             : item
@@ -279,6 +290,7 @@ export default function App() {
         tags: draft.tags,
         notes: draft.notes,
         imageUrl: draft.imageUrl,
+        images: draft.images,
         source: draft.source,
         createdAt: now,
         updatedAt: now,
