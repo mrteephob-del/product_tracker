@@ -36,6 +36,8 @@ import { ProductThumbnail } from './ProductThumbnail';
 
 interface ProductTableProps {
   products: CompetitorProduct[];
+  categoryFilter: string;
+  onCategoryFilterChange: (category: string) => void;
   selectedIds: string[];
   onToggleSelect: (id: string) => void;
   onClearSelection: () => void;
@@ -46,6 +48,7 @@ interface ProductTableProps {
 
 const SORT_OPTIONS: { value: `${SortField}:${SortDirection}`; label: string }[] = [
   { value: 'updatedAt:desc', label: 'อัปเดตล่าสุด' },
+  { value: 'estRevenue:desc', label: 'ประมาณการรายได้ (GMV): มาก → น้อย' },
   { value: 'promoPrice:asc', label: 'ราคาโปรฯ: ต่ำ → สูง' },
   { value: 'promoPrice:desc', label: 'ราคาโปรฯ: สูง → ต่ำ' },
   { value: 'pricePerUnit:asc', label: 'ราคาต่อหน่วย: ต่ำ → สูง' },
@@ -55,8 +58,19 @@ const SORT_OPTIONS: { value: `${SortField}:${SortDirection}`; label: string }[] 
   { value: 'discountPercent:desc', label: 'ส่วนลด (%): มาก → น้อย' },
 ];
 
+function formatCompactRevenue(price: number | null, soldCount: number | null): string | null {
+  if (!price || !soldCount || price <= 0 || soldCount <= 0) return null;
+  const rev = price * soldCount;
+  if (rev >= 1_000_000_000) return `~฿${(rev / 1_000_000_000).toFixed(2)}B`;
+  if (rev >= 1_000_000) return `~฿${(rev / 1_000_000).toFixed(2)}M`;
+  if (rev >= 10_000) return `~฿${(rev / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return `~${formatBaht(Math.round(rev))}`;
+}
+
 export function ProductTable({
   products,
+  categoryFilter,
+  onCategoryFilterChange,
   selectedIds,
   onToggleSelect,
   onClearSelection,
@@ -66,7 +80,6 @@ export function ProductTable({
 }: ProductTableProps) {
   const [search, setSearch] = useState('');
   const [platformFilter, setPlatformFilter] = useState<'all' | Platform>('all');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [sortOption, setSortOption] =
     useState<`${SortField}:${SortDirection}`>('updatedAt:desc');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
@@ -120,7 +133,7 @@ export function ProductTable({
     return products
       .filter((p) => {
         if (platformFilter !== 'all' && p.platform !== platformFilter) return false;
-        if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
+        if (categoryFilter !== 'all' && (p.category || 'อื่นๆ') !== categoryFilter) return false;
         if (!q) return true;
         const haystack = [
           p.productName,
@@ -148,6 +161,10 @@ export function ProductTable({
             return getEffectivePrice(item.promoPrice, item.normalPrice);
           if (field === 'pricePerUnit') return item.pricePerUnit;
           if (field === 'soldCount') return item.soldCount;
+          if (field === 'estRevenue') {
+            const p = getEffectivePrice(item.promoPrice, item.normalPrice);
+            return p && item.soldCount ? p * item.soldCount : null;
+          }
           if (field === 'rating') return item.rating;
           if (field === 'discountPercent') return item.discountPercent;
           return null;
@@ -224,7 +241,7 @@ export function ProductTable({
             {/* Category Dropdown */}
             <select
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onChange={(e) => onCategoryFilterChange(e.target.value)}
               className="px-3 py-2 rounded-xl bg-[#FCFBF8] border border-[#E4DDD2] text-xs font-medium text-[#423E38] focus:outline-none focus:border-[#B85D3B]"
               aria-label="กรองตามหมวดหมู่"
             >
@@ -296,7 +313,7 @@ export function ProductTable({
                 onClick={() => {
                   setSearch('');
                   setPlatformFilter('all');
-                  setCategoryFilter('all');
+                  onCategoryFilterChange('all');
                 }}
                 className="ml-2 text-[#B85D3B] hover:underline font-medium"
               >
@@ -606,6 +623,14 @@ export function ProductTable({
                               ? `ขายแล้ว ${formatSoldCount(p.soldCount)}`
                               : 'ไม่ระบุยอดขาย'}
                           </div>
+                          {formatCompactRevenue(effectivePrice, p.soldCount) && (
+                            <div
+                              className="text-[11px] font-medium text-[#2F6A47] tabular-nums mt-0.5"
+                              title="ประมาณการรายได้ (ราคาขาย × ยอดขาย)"
+                            >
+                              GMV {formatCompactRevenue(effectivePrice, p.soldCount)}
+                            </div>
+                          )}
                         </td>
 
                         {/* Actions */}

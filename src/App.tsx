@@ -47,6 +47,7 @@ export default function App() {
   const [draftBanner, setDraftBanner] = useState('');
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [compareOpen, setCompareOpen] = useState(false);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -192,6 +193,14 @@ export default function App() {
   const selectedProducts = useMemo(
     () => products.filter((p) => selectedIds.includes(p.id)),
     [products, selectedIds]
+  );
+
+  const categoryFilteredProducts = useMemo(
+    () =>
+      categoryFilter === 'all'
+        ? products
+        : products.filter((p) => (p.category || 'อื่นๆ') === categoryFilter),
+    [products, categoryFilter]
   );
 
   function handleOpenManualAdd() {
@@ -400,12 +409,20 @@ export default function App() {
           onOpenBookmarklet={() => setBookmarkletOpen(true)}
         />
 
-        {/* 2. KPI Summary Strip */}
-        <SummaryStats products={products} />
+        {/* 2. Actionable Competitor Insights */}
+        <SummaryStats
+          allProducts={products}
+          activeProducts={categoryFilteredProducts}
+          selectedCategory={categoryFilter}
+          onSelectCategory={setCategoryFilter}
+          onInspectProduct={handleEditProduct}
+        />
 
         {/* 3. Dashboard & Comparison Table */}
         <ProductTable
           products={products}
+          categoryFilter={categoryFilter}
+          onCategoryFilterChange={setCategoryFilter}
           selectedIds={selectedIds}
           onToggleSelect={handleToggleSelect}
           onClearSelection={() => setSelectedIds([])}

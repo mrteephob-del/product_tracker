@@ -1,110 +1,325 @@
-import { Package, Tag, TrendingDown, Award } from 'lucide-react';
-import type { CompetitorProduct } from '../types/product';
 import {
-  formatBaht,
-  formatPricePerUnit,
-  formatSoldCount,
-  getEffectivePrice,
-} from '../utils/format';
+  CircleDollarSign,
+  Percent,
+  Sparkles,
+  Layers,
+  AlertCircle,
+  TrendingUp,
+} from 'lucide-react';
+import type { CompetitorProduct } from '../types/product';
+import { formatBaht, getEffectivePrice } from '../utils/format';
 
 interface SummaryStatsProps {
-  products: CompetitorProduct[];
+  allProducts: CompetitorProduct[];
+  activeProducts: CompetitorProduct[];
+  selectedCategory: string;
+  onSelectCategory: (category: string) => void;
+  onInspectProduct: (product: CompetitorProduct) => void;
 }
 
-export function SummaryStats({ products }: SummaryStatsProps) {
-  const total = products.length;
-  const shopeeCount = products.filter((p) => p.platform === 'shopee').length;
-  const tiktokCount = products.filter((p) => p.platform === 'tiktok').length;
+function formatCompactBaht(value: number): string {
+  if (value >= 1_000_000_000) return `฿${(value / 1_000_000_000).toFixed(2)}B`;
+  if (value >= 1_000_000) return `฿${(value / 1_000_000).toFixed(2)}M`;
+  if (value >= 10_000) return `฿${(value / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return formatBaht(Math.round(value));
+}
 
-  const prices = products
-    .map((p) => getEffectivePrice(p.promoPrice, p.normalPrice))
-    .filter((v): v is number => v !== null);
-  const avgPrice =
-    prices.length > 0
-      ? Math.round(prices.reduce((sum, n) => sum + n, 0) / prices.length)
-      : null;
+export function SummaryStats({
+  allProducts,
+  activeProducts,
+  selectedCategory,
+  onSelectCategory,
+  onInspectProduct,
+}: SummaryStatsProps) {
+  if (allProducts.length === 0) return null;
 
-  const withUnitPrice = products.filter(
-    (p) => p.pricePerUnit !== null && p.pricePerUnit > 0
+  // 1. Est. Competitor Revenue (GMV = effective price * soldCount)
+  const revenueItems = activeProducts
+    .map((p) => {
+      const price = getEffectivePrice(p.promoPrice, p.normalPrice);
+      const rev = price && p.soldCount ? price * p.soldCount : 0;
+      return { product: p, revenue: rev };
+    })
+    .filter((x) => x.revenue > 0)
+    .sort((a, b) => b.revenue - a.revenue);
+
+  const totalEstRevenue = revenueItems.reduce((sum, x) => sum + x.revenue, 0);
+  const topRevenueItem = revenueItems[0] || null;
+
+  // 2. Promo & Discount Playbook
+  const discounted = activeProducts.filter((p) => p.discountPercent > 0);
+  const avgDiscount =
+    discounted.length > 0
+      ? Math.round(
+          discounted.reduce((s, p) => s + p.discountPercent, 0) / discounted.length
+        )
+      : 0;
+
+  const promoSignals = [
+    {
+      label: 'ส่งฟรี',
+      count: activeProducts.filter((p) => /ส่งฟรี|free/i.test(p.promoDetails)).length,
+    },
+    {
+      label: 'คูปอง/โค้ด',
+      count: activeProducts.filter((p) => /โค้ด|คูปอง|voucher/i.test(p.promoDetails)).length,
+    },
+    {
+      label: 'Flash Sale',
+      count: activeProducts.filter((p) => /flash/i.test(p.promoDetails)).length,
+    },
+    {
+      label: 'ของแถม/เซ็ต',
+      count: activeProducts.filter((p) => /แถม|ซื้อ\s*\d/i.test(p.promoDetails)).length,
+    },
+  ]
+    .filter((s) => s.count > 0)
+    .sort((a, b) => b.count - a.count);
+
+  // 3. Actionable Opportunity Radar
+  // Priority A: High-selling competitor with review weakness (rating < 4.7 and sold >= 50)
+  const weakRatingSeller = [...activeProducts]
+    .filter((p) => p.rating !== null && p.rating < 4.7 && (p.soldCount ?? 0) >= 50)
+    .sort((a, b) => (b.soldCount ?? 0) - (a.soldCount ?? 0))[0];
+
+  // Priority B: Stale item (> 7 days since last price update)
+  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+  const staleItem = [...activeProducts]
+    .filter((p) => Date.now() - new Date(p.updatedAt).getTime() > sevenDaysMs)
+    .sort(
+      (a, b) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()
+    )[0];
+
+  // Priority C: Incomplete item (missing price or sold count or description)
+  const incompleteItem = activeProducts.find(
+    (p) =>
+      getEffectivePrice(p.promoPrice, p.normalPrice) === null ||
+      p.soldCount === null ||
+      !p.shopName
   );
-  const lowestUnit =
-    withUnitPrice.length > 0
-      ? withUnitPrice.reduce((best, cur) =>
-          (cur.pricePerUnit ?? Infinity) < (best.pricePerUnit ?? Infinity) ? cur : best
-        )
-      : null;
 
-  const withSold = products.filter((p) => p.soldCount !== null && p.soldCount > 0);
-  const topSeller =
-    withSold.length > 0
-      ? withSold.reduce((best, cur) =>
-          (cur.soldCount ?? 0) > (best.soldCount ?? 0) ? cur : best
-        )
-      : null;
+  // Priority D: Highest discount pressure competitor
+  const deepestDiscount = [...discounted].sort(
+    (a, b) => b.discountPercent - a.discountPercent
+  )[0];
+
+  // 4. Category Breakdown (interactive filter chips)
+  const categoryMap = new Map<string, number>();
+  for (const p of allProducts) {
+    const cat = p.category || 'อื่นๆ';
+    categoryMap.set(cat, (categoryMap.get(cat) || 0) + 1);
+  }
+  const categoryList = Array.from(categoryMap.entries()).sort((a, b) => b[1] - a[1]);
 
   return (
-    <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-      {/* Total Products */}
-      <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5">
-        <div className="flex items-center justify-between text-[#837B70] mb-2">
-          <span className="text-xs font-medium">สินค้าที่ติดตาม</span>
-          <Package className="w-4 h-4 text-[#A49B8E]" />
+    <section className="space-y-2.5">
+      {selectedCategory !== 'all' && (
+        <div className="flex items-center justify-between px-1 text-xs text-[#736C62]">
+          <span>
+            กำลังวิเคราะห์ข้อมูลเชิงลึกเฉพาะหมวด:{' '}
+            <strong className="text-[#1F1D1A]">{selectedCategory}</strong> ({activeProducts.length}{' '}
+            รายการ)
+          </span>
+          <button
+            type="button"
+            onClick={() => onSelectCategory('all')}
+            className="text-[#B85D3B] hover:underline font-medium"
+          >
+            ดูภาพรวมทุกหมวด
+          </button>
         </div>
-        <div className="text-2xl font-semibold text-[#1F1D1A] tabular-nums">
-          {total} <span className="text-sm font-normal text-[#837B70]">รายการ</span>
-        </div>
-        <div className="text-[11px] text-[#8A8277] mt-1.5 flex items-center gap-2">
-          <span>Shopee {shopeeCount}</span>
-          <span className="text-[#D8CFC2]">•</span>
-          <span>TikTok {tiktokCount}</span>
-        </div>
-      </div>
+      )}
 
-      {/* Avg Promo Price */}
-      <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5">
-        <div className="flex items-center justify-between text-[#837B70] mb-2">
-          <span className="text-xs font-medium">ราคาขายเฉลี่ย</span>
-          <Tag className="w-4 h-4 text-[#A49B8E]" />
-        </div>
-        <div className="text-2xl font-semibold text-[#1F1D1A] tabular-nums">
-          {avgPrice !== null ? formatBaht(avgPrice) : '—'}
-        </div>
-        <div className="text-[11px] text-[#8A8277] mt-1.5 truncate">
-          {prices.length > 0
-            ? `ต่ำสุด ${formatBaht(Math.min(...prices))} — สูงสุด ${formatBaht(
-                Math.max(...prices)
-              )}`
-            : 'ยังไม่มีข้อมูลราคา'}
-        </div>
-      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {/* Card 1: Est. Market Revenue (GMV) */}
+        <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5 flex flex-col justify-between gap-2">
+          <div>
+            <div className="flex items-center justify-between text-[#837B70] mb-2">
+              <span className="text-xs font-medium">ประมาณการมูลค่าตลาด (GMV)</span>
+              <CircleDollarSign className="w-4 h-4 text-[#2F6A47]" />
+            </div>
+            <div className="text-2xl font-semibold text-[#1F1D1A] tabular-nums">
+              {totalEstRevenue > 0 ? formatCompactBaht(totalEstRevenue) : '—'}
+            </div>
+          </div>
 
-      {/* Lowest Price per Unit */}
-      <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5">
-        <div className="flex items-center justify-between text-[#837B70] mb-2">
-          <span className="text-xs font-medium">ราคาต่อหน่วยต่ำสุด</span>
-          <TrendingDown className="w-4 h-4 text-[#B85D3B]" />
+          {topRevenueItem ? (
+            <button
+              type="button"
+              onClick={() => onInspectProduct(topRevenueItem.product)}
+              className="text-left group pt-1.5 border-t border-[#F3EFE8]"
+            >
+              <div className="text-[11px] text-[#837B70] flex items-center justify-between">
+                <span>ตัวทำเงินสูงสุด</span>
+                <span className="font-semibold text-[#2F6A47] tabular-nums">
+                  {formatCompactBaht(topRevenueItem.revenue)}
+                </span>
+              </div>
+              <div className="text-[11px] text-[#423E38] group-hover:text-[#B85D3B] truncate mt-0.5 transition-colors">
+                {topRevenueItem.product.productName}
+              </div>
+            </button>
+          ) : (
+            <div className="text-[11px] text-[#9C9488] pt-1.5 border-t border-[#F3EFE8]">
+              คำนวณจาก ราคาขาย × จำนวนที่ขายแล้ว
+            </div>
+          )}
         </div>
-        <div className="text-xl sm:text-2xl font-semibold text-[#B85D3B] tabular-nums truncate">
-          {lowestUnit
-            ? formatPricePerUnit(lowestUnit.pricePerUnit, lowestUnit.sizeUnit)
-            : '—'}
-        </div>
-        <div className="text-[11px] text-[#8A8277] mt-1.5 truncate">
-          {lowestUnit ? lowestUnit.productName : 'ระบุขนาดบรรจุเพื่อเปรียบเทียบ'}
-        </div>
-      </div>
 
-      {/* Top Seller */}
-      <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5">
-        <div className="flex items-center justify-between text-[#837B70] mb-2">
-          <span className="text-xs font-medium">ยอดขายสูงสุด</span>
-          <Award className="w-4 h-4 text-[#C68B2C]" />
+        {/* Card 2: Promo & Discount Playbook */}
+        <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5 flex flex-col justify-between gap-2">
+          <div>
+            <div className="flex items-center justify-between text-[#837B70] mb-2">
+              <span className="text-xs font-medium">กลยุทธ์ส่วนลดคู่แข่ง</span>
+              <Percent className="w-4 h-4 text-[#B85D3B]" />
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-semibold text-[#1F1D1A] tabular-nums">
+                {avgDiscount > 0 ? `-${avgDiscount}%` : '0%'}
+              </span>
+              <span className="text-xs text-[#837B70]">
+                เฉลี่ย ({discounted.length}/{activeProducts.length} รายการลดราคา)
+              </span>
+            </div>
+          </div>
+
+          <div className="pt-1.5 border-t border-[#F3EFE8] flex flex-wrap gap-1.5">
+            {promoSignals.length > 0 ? (
+              promoSignals.slice(0, 3).map((sig) => (
+                <span
+                  key={sig.label}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-[#FAF5EE] text-[#7D5636] border border-[#EFE3D2]"
+                >
+                  {sig.label}
+                  <span className="font-semibold tabular-nums">{sig.count}</span>
+                </span>
+              ))
+            ) : (
+              <span className="text-[11px] text-[#9C9488]">
+                ยังไม่มีแท็กโปรโมชั่น (ส่งฟรี / โค้ด / Flash Sale)
+              </span>
+            )}
+          </div>
         </div>
-        <div className="text-2xl font-semibold text-[#1F1D1A] tabular-nums">
-          {topSeller ? `${formatSoldCount(topSeller.soldCount)} ชิ้น` : '—'}
+
+        {/* Card 3: Actionable Opportunity Radar */}
+        <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5 flex flex-col justify-between gap-2">
+          <div>
+            <div className="flex items-center justify-between text-[#837B70] mb-2">
+              <span className="text-xs font-medium">จุดสังเกตที่ต่อยอดได้</span>
+              {weakRatingSeller ? (
+                <Sparkles className="w-4 h-4 text-[#C68B2C]" />
+              ) : incompleteItem || staleItem ? (
+                <AlertCircle className="w-4 h-4 text-[#B85D3B]" />
+              ) : (
+                <TrendingUp className="w-4 h-4 text-[#2F6A47]" />
+              )}
+            </div>
+
+            {weakRatingSeller ? (
+              <>
+                <div className="text-sm font-semibold text-[#1F1D1A]">
+                  คู่แข่งขายดีแต่รีวิว {weakRatingSeller.rating?.toFixed(1)} ★
+                </div>
+                <p className="text-[11px] text-[#7D756B] mt-1 leading-relaxed">
+                  โอกาสทำสินค้าคุณภาพดีกว่าเพื่อแย่งส่วนแบ่งตลาด
+                </p>
+              </>
+            ) : staleItem ? (
+              <>
+                <div className="text-sm font-semibold text-[#1F1D1A]">
+                  มีรายการไม่ได้อัปเดตเกิน 7 วัน
+                </div>
+                <p className="text-[11px] text-[#7D756B] mt-1 leading-relaxed">
+                  ควรเช็กราคาโปรโมชั่นล่าสุดของคู่แข่งอีกครั้ง
+                </p>
+              </>
+            ) : incompleteItem ? (
+              <>
+                <div className="text-sm font-semibold text-[#1F1D1A]">
+                  ข้อมูลยังไม่ครบสำหรับวิเคราะห์
+                </div>
+                <p className="text-[11px] text-[#7D756B] mt-1 leading-relaxed">
+                  เติมราคา/ยอดขาย/ชื่อร้าน เพื่อคำนวณ GMV แม่นยำขึ้น
+                </p>
+              </>
+            ) : deepestDiscount ? (
+              <>
+                <div className="text-sm font-semibold text-[#1F1D1A]">
+                  ลดราคาหนักสุด -{deepestDiscount.discountPercent}%
+                </div>
+                <p className="text-[11px] text-[#7D756B] mt-1 leading-relaxed">
+                  คู่แข่งใช้ส่วนลดแรงเป็นตัวดึงทราฟฟิกหลัก
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="text-sm font-semibold text-[#1F1D1A]">
+                  ข้อมูลครบถ้วนพร้อมเปรียบเทียบ
+                </div>
+                <p className="text-[11px] text-[#7D756B] mt-1 leading-relaxed">
+                  ติ๊กเลือก 2–4 รายการในตารางเพื่อเทียบจุดแข็ง-จุดอ่อน
+                </p>
+              </>
+            )}
+          </div>
+
+          {(weakRatingSeller || staleItem || incompleteItem || deepestDiscount) && (
+            <button
+              type="button"
+              onClick={() =>
+                onInspectProduct(
+                  (weakRatingSeller || staleItem || incompleteItem || deepestDiscount)!
+                )
+              }
+              className="text-left text-[11px] font-medium text-[#B85D3B] hover:underline truncate pt-1.5 border-t border-[#F3EFE8]"
+            >
+              ดู/แก้ไข:{' '}
+              {(weakRatingSeller || staleItem || incompleteItem || deepestDiscount)!.productName}
+            </button>
+          )}
         </div>
-        <div className="text-[11px] text-[#8A8277] mt-1.5 truncate">
-          {topSeller ? `${topSeller.shopName || topSeller.productName}` : 'ยังไม่มีข้อมูลยอดขาย'}
+
+        {/* Card 4: Interactive Category Breakdown */}
+        <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5 flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between text-[#837B70]">
+            <span className="text-xs font-medium">เทียบเฉพาะหมวดหมู่</span>
+            <Layers className="w-4 h-4 text-[#8C8479]" />
+          </div>
+
+          <div className="flex flex-wrap gap-1.5 my-1">
+            <button
+              type="button"
+              onClick={() => onSelectCategory('all')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+                selectedCategory === 'all'
+                  ? 'bg-[#26221E] text-white'
+                  : 'bg-[#F4F0E9] text-[#5E574E] hover:bg-[#EAE3D7]'
+              }`}
+            >
+              ทั้งหมด ({allProducts.length})
+            </button>
+            {categoryList.slice(0, 5).map(([cat, count]) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() =>
+                  onSelectCategory(selectedCategory === cat ? 'all' : cat)
+                }
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+                  selectedCategory === cat
+                    ? 'bg-[#B85D3B] text-white'
+                    : 'bg-[#FAF8F4] text-[#423E38] border border-[#E8E1D6] hover:bg-[#F3EFE8]'
+                }`}
+              >
+                {cat} ({count})
+              </button>
+            ))}
+          </div>
+
+          <div className="text-[11px] text-[#9C9488] pt-1 border-t border-[#F3EFE8]">
+            คลิกหมวดหมู่เพื่อเทียบคู่แข่งสินค้าประเภทเดียวกัน
+          </div>
         </div>
       </div>
     </section>

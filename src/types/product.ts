@@ -91,6 +91,7 @@ export type SortField =
   | 'promoPrice'
   | 'pricePerUnit'
   | 'soldCount'
+  | 'estRevenue'
   | 'rating'
   | 'discountPercent';
 

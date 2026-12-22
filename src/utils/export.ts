@@ -1,5 +1,5 @@
 import type { CompetitorProduct } from '../types/product';
-import { formatDateTimeThai, getPlatformLabel } from './format';
+import { formatDateTimeThai, getEffectivePrice, getPlatformLabel } from './format';
 
 function formatSpecificationsText(p: CompetitorProduct): string {
   if (!Array.isArray(p.specifications) || p.specifications.length === 0) return '';
@@ -7,6 +7,10 @@ function formatSpecificationsText(p: CompetitorProduct): string {
 }
 
 function mapProductToRow(p: CompetitorProduct, index: number) {
+  const effectivePrice = getEffectivePrice(p.promoPrice, p.normalPrice);
+  const estRevenue =
+    effectivePrice && p.soldCount ? Math.round(effectivePrice * p.soldCount) : '';
+
   return {
     'ลำดับ': index + 1,
     'ชื่อสินค้า': p.productName,
@@ -23,6 +27,7 @@ function mapProductToRow(p: CompetitorProduct, index: number) {
     'ราคาต่อหน่วย (บาท)': p.pricePerUnit ?? '',
     'คะแนนรีวิว': p.rating ?? '',
     'ยอดขาย (ชิ้น)': p.soldCount ?? '',
+    'ประมาณการรายได้ GMV (บาท)': estRevenue,
     'ข้อมูลจำเพาะของสินค้า': formatSpecificationsText(p),
     'รายละเอียดสินค้า': p.description || '',
     'แท็ก': p.tags.join(', '),
@@ -63,6 +68,7 @@ export async function exportToExcel(products: CompetitorProduct[], filenamePrefi
     { wch: 16 },
     { wch: 11 },
     { wch: 14 },
+    { wch: 20 },
     { wch: 44 },
     { wch: 48 },
     { wch: 22 },
