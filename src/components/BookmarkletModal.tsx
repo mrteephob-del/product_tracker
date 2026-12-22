@@ -25,9 +25,13 @@ export function BookmarkletModal({
   onClose,
   onSimulateClip,
 }: BookmarkletModalProps) {
-  const [appOrigin, setAppOrigin] = useState(() =>
-    typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173'
-  );
+  const [appOrigin, setAppOrigin] = useState(() => {
+    if (typeof window === 'undefined') return 'http://localhost:5173';
+    const basePath = window.location.pathname
+      .replace(/\/index\.html$/i, '')
+      .replace(/\/+$/, '');
+    return `${window.location.origin}${basePath}`;
+  });
   const [copied, setCopied] = useState(false);
   const anchorRef = useRef<HTMLAnchorElement>(null);
 

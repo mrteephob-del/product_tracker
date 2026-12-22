@@ -46,6 +46,7 @@ function apiMiddlewarePlugin(): Plugin {
 }
 
 export default defineConfig({
+  base: './',
   plugins: [react(), tailwindcss(), apiMiddlewarePlugin()],
   server: {
     port: 5173,

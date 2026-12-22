@@ -5,6 +5,11 @@ import type {
   Platform,
   ProductSpecification,
 } from '../types/product';
+import {
+  clientExtractImage,
+  clientExtractText,
+  clientExtractUrl,
+} from './clientExtractor';
 
 function buildAiConfig(settings: AppSettings) {
   if (!settings.aiApiKey.trim()) return undefined;
@@ -15,24 +20,42 @@ function buildAiConfig(settings: AppSettings) {
   };
 }
 
+let cachedBackendAvailable: boolean | null = null;
+
+async function tryApiJson<T>(url: string, init?: RequestInit): Promise<T | null> {
+  if (cachedBackendAvailable === false) return null;
+  try {
+    const res = await fetch(url, init);
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      if (res.status === 404 || res.status === 405) {
+        cachedBackendAvailable = false;
+      }
+      return null;
+    }
+    cachedBackendAvailable = true;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 export async function checkApiHealth(): Promise<{
   ok: boolean;
   serverAiConfigured?: { gemini: boolean; openai: boolean };
 }> {
-  try {
-    const res = await fetch('/api/health');
-    if (!res.ok) return { ok: false };
-    return await res.json();
-  } catch {
-    return { ok: false };
-  }
+  const data = await tryApiJson<{
+    ok: boolean;
+    serverAiConfigured?: { gemini: boolean; openai: boolean };
+  }>('/api/health');
+  return data || { ok: false };
 }
 
 export async function extractProductByUrl(
   url: string,
   settings: AppSettings
 ): Promise<ExtractionResponse> {
-  const res = await fetch('/api/extract/url', {
+  const remote = await tryApiJson<ExtractionResponse>('/api/extract/url', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -40,7 +63,8 @@ export async function extractProductByUrl(
       aiConfig: buildAiConfig(settings),
     }),
   });
-  return await res.json();
+  if (remote) return remote;
+  return clientExtractUrl(url);
 }
 
 export async function extractProductByText(params: {
@@ -56,7 +80,7 @@ export async function extractProductByText(params: {
   fromBookmarklet?: boolean;
   settings: AppSettings;
 }): Promise<ExtractionResponse> {
-  const res = await fetch('/api/extract/text', {
+  const remote = await tryApiJson<ExtractionResponse>('/api/extract/text', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -73,7 +97,8 @@ export async function extractProductByText(params: {
       aiConfig: buildAiConfig(params.settings),
     }),
   });
-  return await res.json();
+  if (remote) return remote;
+  return clientExtractText(params);
 }
 
 export async function extractProductByImage(params: {
@@ -83,7 +108,7 @@ export async function extractProductByImage(params: {
   platformHint?: Platform | null;
   settings: AppSettings;
 }): Promise<ExtractionResponse> {
-  const res = await fetch('/api/extract/image', {
+  const remote = await tryApiJson<ExtractionResponse>('/api/extract/image', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -94,7 +119,8 @@ export async function extractProductByImage(params: {
       aiConfig: buildAiConfig(params.settings),
     }),
   });
-  return await res.json();
+  if (remote) return remote;
+  return clientExtractImage(params);
 }
 
 export async function syncProductsToGoogleSheets(params: {
@@ -102,7 +128,11 @@ export async function syncProductsToGoogleSheets(params: {
   secret?: string;
   products: CompetitorProduct[];
 }): Promise<{ ok: boolean; message: string; syncedCount?: number }> {
-  const res = await fetch('/api/integrations/sheets', {
+  const remote = await tryApiJson<{
+    ok: boolean;
+    message: string;
+    syncedCount?: number;
+  }>('/api/integrations/sheets', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -111,5 +141,24 @@ export async function syncProductsToGoogleSheets(params: {
       products: params.products,
     }),
   });
-  return await res.json();
+  if (remote) return remote;
+
+  // Static hosting fallback (GitHub Pages): send directly to Google Apps Script via no-cors POST
+  await fetch(params.webhookUrl, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'sync_products',
+      secret: params.secret || '',
+      exportedAt: new Date().toISOString(),
+      count: params.products.length,
+      products: params.products,
+    }),
+  });
+  return {
+    ok: true,
+    syncedCount: params.products.length,
+    message: `ส่งข้อมูลจำนวน ${params.products.length} รายการไปยัง Google Sheets Webhook แล้ว กรุณาตรวจสอบในชีตของคุณ`,
+  };
 }
