@@ -30,6 +30,7 @@ interface ProductFormModalProps {
 
 const SOURCE_LABELS: Record<ProductDraft['source'], string> = {
   url: 'ดึงจากลิงก์อัตโนมัติ',
+  bookmarklet: 'ดึง 1 คลิกจาก Bookmarklet',
   'text-ai': 'แกะจากข้อความด้วย AI',
   'text-parser': 'แกะจากข้อความ (Smart Parser)',
   'image-ai': 'แกะจากแคปหน้าจอด้วย AI',
@@ -124,6 +125,27 @@ export function ProductFormModal({
     );
   }
 
+  function addSpecRow() {
+    if (!form) return;
+    updateField('specifications', [...form.specifications, { label: '', value: '' }]);
+  }
+
+  function updateSpecRow(idx: number, field: 'label' | 'value', val: string) {
+    if (!form) return;
+    const next = form.specifications.map((row, i) =>
+      i === idx ? { ...row, [field]: val } : row
+    );
+    updateField('specifications', next);
+  }
+
+  function removeSpecRow(idx: number) {
+    if (!form) return;
+    updateField(
+      'specifications',
+      form.specifications.filter((_, i) => i !== idx)
+    );
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form || !form.productName.trim()) return;
@@ -139,10 +161,16 @@ export function ProductFormModal({
         ? `${form.sizeQuantity} ${form.sizeUnit}`
         : '');
 
+    const cleanedSpecs = form.specifications
+      .map((s) => ({ label: s.label.trim(), value: s.value.trim() }))
+      .filter((s) => s.label && s.value);
+
     onSave({
       ...form,
       productName: form.productName.trim(),
       shopName: form.shopName.trim(),
+      specifications: cleanedSpecs,
+      description: form.description.trim(),
       category: finalCategory,
       sizeText: finalSizeText,
       discountPercent: form.discountPercent || liveDiscount,
@@ -603,6 +631,77 @@ export function ProductFormModal({
                       ))}
                     </div>
                   )}
+                </div>
+
+                {/* Product Specifications */}
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="block text-xs font-medium text-[#423E38]">
+                      ข้อมูลจำเพาะของสินค้า (Specifications)
+                      {form.specifications.length > 0 && (
+                        <span className="ml-1.5 text-[11px] font-normal text-[#8C8479]">
+                          ({form.specifications.length} รายการ)
+                        </span>
+                      )}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={addSpecRow}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[#F4EFE7] text-[#423E38] hover:bg-[#EAE3D7] transition-colors"
+                    >
+                      <Plus className="w-3 h-3" />
+                      เพิ่มหัวข้อ
+                    </button>
+                  </div>
+
+                  {form.specifications.length === 0 ? (
+                    <div className="px-3.5 py-2.5 rounded-xl bg-[#FCFBF8] border border-dashed border-[#E3DCD0] text-xs text-[#9C9488]">
+                      ยังไม่มีข้อมูลจำเพาะ (เช่น ยี่ห้อ, การรับประกัน, ส่งจาก) — กด &ldquo;+ เพิ่มหัวข้อ&rdquo; หรือดึงผ่าน Bookmarklet
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {form.specifications.map((spec, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={spec.label}
+                            onChange={(e) => updateSpecRow(idx, 'label', e.target.value)}
+                            placeholder="หัวข้อ เช่น ยี่ห้อ, ส่งจาก"
+                            className="w-2/5 px-3 py-2 rounded-xl bg-[#FCFBF8] border border-[#E3DCD0] text-xs font-medium text-[#423E38] focus:outline-none focus:border-[#B85D3B] focus:bg-white"
+                          />
+                          <input
+                            type="text"
+                            value={spec.value}
+                            onChange={(e) => updateSpecRow(idx, 'value', e.target.value)}
+                            placeholder="รายละเอียด เช่น APPLE, กรุงเทพมหานคร"
+                            className="flex-1 px-3 py-2 rounded-xl bg-[#FCFBF8] border border-[#E3DCD0] text-xs text-[#1F1D1A] focus:outline-none focus:border-[#B85D3B] focus:bg-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeSpecRow(idx)}
+                            className="p-1.5 rounded-lg text-[#9C9488] hover:text-[#C84B31] hover:bg-[#FDF2EF]"
+                            title="ลบหัวข้อนี้"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Product Description */}
+                <div>
+                  <label className="block text-xs font-medium text-[#423E38] mb-1.5">
+                    รายละเอียดสินค้า (Product Description)
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={form.description}
+                    onChange={(e) => updateField('description', e.target.value)}
+                    placeholder="รายละเอียดสินค้า จุดเด่น ส่วนประกอบ วิธีรับประทาน/วิธีใช้ วิธีเก็บรักษา ข้อควรระวัง..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FCFBF8] border border-[#E3DCD0] text-sm text-[#1F1D1A] leading-relaxed focus:outline-none focus:border-[#B85D3B] focus:bg-white transition-all resize-y"
+                  />
                 </div>
 
                 {/* Notes */}

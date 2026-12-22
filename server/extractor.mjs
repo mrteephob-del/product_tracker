@@ -245,26 +245,9 @@ export function parseRating(text = '') {
 }
 
 function parsePricesFromText(text = '') {
-  const prices = [];
-  // Match ฿1,290.00 or ฿ 199 or 199 บาท or THB 250
-  const regex = /(?:฿|THB|ราคา(?:ปกติ|โปรโมชั่น|พิเศษ)?\s*[:：]?)\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)|(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*(?:บาท|฿)/gi;
-  let m;
-  while ((m = regex.exec(text)) !== null) {
-    const raw = (m[1] || m[2] || '').replace(/,/g, '');
-    const val = parseFloat(raw);
-    if (!Number.isNaN(val) && val > 0 && val < 1000000) {
-      prices.push(val);
-    }
-  }
-
-  // Deduplicate keeping order
-  const unique = [...new Set(prices)];
-  if (unique.length === 0) return { normalPrice: null, promoPrice: null };
-  if (unique.length === 1) return { normalPrice: unique[0], promoPrice: unique[0] };
-
-  // Check explicit labels first
+  // Check explicit labeled prices first
   const normalMatch = text.match(/(?:ราคาปกติ|ราคาเต็ม|จากปกติ|ปกติ)\s*[:：]?\s*฿?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+)/i);
-  const promoMatch = text.match(/(?:ราคาโปร(?:โมชั่น)?|ราคาพิเศษ|ลดเหลือ|เหลือเพียง|Flash Sale)\s*[:：]?\s*฿?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+)/i);
+  const promoMatch = text.match(/(?:ราคาโปร(?:โมชั่น)?|ราคาพิเศษ|ลดเหลือ|เหลือเพียง)\s*[:：]?\s*฿?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+)/i);
 
   if (normalMatch && promoMatch) {
     return {
@@ -273,13 +256,35 @@ function parsePricesFromText(text = '') {
     };
   }
 
-  // Usually on Shopee/TikTok the first two distinct prices are normal & promo (highest = normal, lowest = promo)
-  const firstTwo = unique.slice(0, 3);
-  const maxP = Math.max(...firstTwo);
-  const minP = Math.min(...firstTwo);
+  // Filter out voucher / coupon / shipping / installment lines before scanning ฿ amounts
+  const couponOrShippingLine =
+    /(โค้ด|คูปอง|ส่วนลดของร้าน|ส่วนลดร้านค้า|ลดเพิ่ม|ลดทันที|ค่าจัดส่ง|ค่าส่ง|ขั้นต่ำ|รับเงินคืน|cashback|ผ่อน|voucher|coupon|shipping)/i;
+
+  const prices = [];
+  const regex = /(?:฿|THB)\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)|(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*(?:บาท|฿)/gi;
+
+  for (const line of text.split(/\r?\n/)) {
+    if (couponOrShippingLine.test(line)) continue;
+    let m;
+    while ((m = regex.exec(line)) !== null) {
+      const raw = (m[1] || m[2] || '').replace(/,/g, '');
+      const val = parseFloat(raw);
+      if (!Number.isNaN(val) && val > 0 && val < 1000000) {
+        prices.push(val);
+      }
+    }
+  }
+
+  // Deduplicate keeping order
+  const unique = [...new Set(prices)];
+  if (unique.length === 0) return { normalPrice: null, promoPrice: null };
+  if (unique.length === 1) return { normalPrice: unique[0], promoPrice: unique[0] };
+
+  // First two distinct product prices on Shopee/TikTok are normal & promo
+  const firstTwo = unique.slice(0, 2);
   return {
-    normalPrice: maxP,
-    promoPrice: minP,
+    normalPrice: Math.max(...firstTwo),
+    promoPrice: Math.min(...firstTwo),
   };
 }
 
@@ -307,7 +312,9 @@ function parsePromoDetails(text = '') {
 }
 
 function parseDiscountPercent(text = '', normalPrice = null, promoPrice = null) {
-  const m = text.match(/(?:ลด(?:ราคา)?\s*|-)\s*(\d{1,2})\s*%/i);
+  const m =
+    text.match(/(?:ลด(?:ราคา)?\s*|-)\s*(\d{1,2})\s*%/i) ||
+    text.match(/(\d{1,2})\s*%\s*(?:ส่วนลด|ลด|off)/i);
   if (m) {
     const val = parseInt(m[1], 10);
     if (val > 0 && val < 100) return val;
@@ -319,16 +326,42 @@ function parseDiscountPercent(text = '', normalPrice = null, promoPrice = null) 
 }
 
 function parseShopName(text = '') {
-  const patterns = [
-    /(?:ร้านค้า|ชื่อร้าน|ร้าน|จัดจำหน่ายโดย|ขายโดย|Shop|Store|Sold by)\s*[:：]\s*([^\n|•]{2,60})/i,
-    /^([A-Za-z0-9ก-๙\s._-]{2,45}(?:Official Store|Official Shop|Official|Mall|Shop|Store))$/im,
+  const explicitPatterns = [
+    /(?:ร้านค้า|ชื่อร้าน|ร้าน|จัดจำหน่ายโดย|ขายโดย|Shop|Store|Sold by)[ \t]*[:：][ \t]*([^\n|•]{2,60})/i,
+    /^([A-Za-z0-9ก-๙ ._&-]{2,45}(?:Official Store|Official Shop|Official|Mall))$/im,
   ];
-  for (const re of patterns) {
+  for (const re of explicitPatterns) {
     const m = text.match(re);
     if (m) {
       return m[1].trim().replace(/\s+/g, ' ');
     }
   }
+
+  // Shopee / TikTok DOM innerText layout: shop name appears 1-3 lines above "แชทเลย" / "ดูร้านค้า" / "เยี่ยมชมร้านค้า" / "ออนไลน์เมื่อ"
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const anchorIdx = lines.findIndex((l) =>
+    /^(แชทเลย|ดูร้านค้า|เยี่ยมชมร้านค้า|เข้าชมร้านค้า|visit store|chat now|ออนไลน์เมื่อ|active\s+\d)/i.test(
+      l
+    )
+  );
+  if (anchorIdx > 0) {
+    for (let offset = 1; offset <= 3 && anchorIdx - offset >= 0; offset++) {
+      const candidate = lines[anchorIdx - offset];
+      if (
+        candidate.length >= 2 &&
+        candidate.length <= 60 &&
+        !/^(ออนไลน์เมื่อ|active|ติดตาม|ผู้ติดตาม|คะแนน|สินค้า|ตอบกลับ|chat|mall|ร้านแนะนำ|preferred|แชร์|รายการโปรด|฿|\d)/i.test(
+          candidate
+        )
+      ) {
+        return candidate;
+      }
+    }
+  }
+
   return '';
 }
 
@@ -339,18 +372,128 @@ function pickProductName(text = '') {
     .filter(Boolean);
 
   const noiseRegex =
-    /^(หน้าหลัก|shop|shopee|tiktok shop|แชร์|รายการโปรด|เพิ่มลงรถเข็น|ซื้อสินค้า|ซื้อเลย|จัดส่ง|คะแนน|รีวิว|ขายแล้ว|฿[\d,.]+|\d+\.\d|ร้านค้า|ติดตาม|แชทเลย|ดูร้านค้า|โค้ดส่วนลด|การันตี|ตัวเลือกสินค้า|จำนวน)$/i;
+    /^(หน้าหลัก|shop|shopee|shopee thailand|tiktok|tiktok shop|seller centre|เริ่มต้นขายสินค้า|ดาวน์โหลด|ติดตามเราบน|การแจ้งเตือน|ช่วยเหลือ|ไทย|ภาษาไทย|แชร์|แชร์:|รายการโปรด|ชื่นชอบ|เพิ่มลงรถเข็น|เพิ่มไปยังรถเข็น|ซื้อสินค้า|ซื้อเลย|จัดส่ง|การจัดส่ง|คะแนน|รีวิว|ratings|ขายแล้ว|฿[\d,.]+|\d+\.\d|ร้านค้า|ติดตาม|แชทเลย|ดูร้านค้า|โค้ดส่วนลด|โค้ดส่วนลดของร้านค้า|การันตี|การันตีโดย shopee|ตัวเลือกสินค้า|จำนวน|แจ้งลบสินค้านี้|การส่งคืนสินค้า|ขายส่ง)$/i;
 
   for (const line of lines) {
     if (line.length < 6) continue;
     if (/^https?:\/\//i.test(line)) continue;
     if (noiseRegex.test(line)) continue;
     if (/^[฿\d,.\s%-]+$/.test(line)) continue;
-    if (/^(?:ร้านค้า|ชื่อร้าน|ราคาปกติ|ราคาโปร)\s*[:：]/i.test(line)) continue;
-    // Strip leading badges like [พร้อมส่ง] or "Mall " only lightly — keep informative title
+    if (/^(?:ร้านค้า|ชื่อร้าน|ราคาปกติ|ราคาโปร|ออนไลน์เมื่อ|active\s)/i.test(line)) continue;
     return line.slice(0, 180);
   }
   return lines[0]?.slice(0, 180) || '';
+}
+
+function sanitizeSpecifications(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const label = String(item.label || '').trim().replace(/[:：]+$/, '');
+    const value = String(item.value || '').trim();
+    if (!label || !value) continue;
+    const key = `${label}::${value}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ label: label.slice(0, 80), value: value.slice(0, 300) });
+    if (out.length >= 30) break;
+  }
+  return out;
+}
+
+function parseProductSpecifications(text = '') {
+  if (!text) return [];
+  const startRe =
+    /(?:^|\n)[ \t]*(?:ข้อมูลจำเพาะของสินค้า|ข้อมูลจำเพาะ|รายละเอียดจำเพาะ|Product Specifications|Specifications)[ \t]*[:：]?[ \t]*\n/i;
+  const startMatch = text.match(startRe);
+  if (!startMatch || startMatch.index === undefined) return [];
+
+  let body = text.slice(startMatch.index + startMatch[0].length);
+  const stopRe =
+    /\n[ \t]*(?:รายละเอียดสินค้า|คำอธิบายสินค้า|เกี่ยวกับสินค้านี้|Product Description|About this product|คะแนนของสินค้า|การให้คะแนนสินค้า|รีวิวจากลูกค้า|Product Ratings)(?:[ \t]*\n|$)/i;
+  const stopMatch = body.match(stopRe);
+  if (stopMatch && stopMatch.index !== undefined) {
+    body = body.slice(0, stopMatch.index);
+  }
+
+  const lines = body
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const specs = [];
+  // Exact full-line matches for spec labels that follow "หมวดหมู่" breadcrumbs on Shopee/TikTok
+  const nextKnownLabelRe =
+    /^(?:คลัง|สต็อก|สต๊อก|ยี่ห้อ|แบรนด์|สินค้า|จำนวนสินค้า|น้ำหนัก|น้ำหนักสุทธิ|ปริมาณ|ขนาดบรรจุ|อายุการเก็บรักษา|วันหมดอายุ|ระยะเวลาการรับประกัน|ประเภทการประกัน|การรับประกัน|ส่งจาก|จัดส่งจาก|ประเทศต้นกำเนิด|ประเทศผู้ผลิต|แหล่งกำเนิด|เลขที่ใบจดแจ้ง|เลขที่ อย\.|รุ่น|วัสดุ|สี|Stock|Brand|Ships From|Warranty|Quantity|Product Origin)$/i;
+
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Case 1: Single line "Label: Value" or "Label\tValue"
+    const inlineMatch = line.match(/^([^:\t：]{2,45})(?:\t|[ \t]*[:：][ \t]+)(.+)$/);
+    if (inlineMatch) {
+      specs.push({ label: inlineMatch[1].trim(), value: inlineMatch[2].trim() });
+      i += 1;
+      continue;
+    }
+
+    // Case 2: Shopee breadcrumb "หมวดหมู่" followed by multiple path segments
+    if (/^(หมวดหมู่|Category)$/i.test(line)) {
+      const crumbs = [];
+      let j = i + 1;
+      while (j < lines.length && j - i <= 8) {
+        const seg = lines[j];
+        if (nextKnownLabelRe.test(seg) && crumbs.length > 0) break;
+        if (seg === '>' || seg === '›') {
+          j += 1;
+          continue;
+        }
+        crumbs.push(seg.replace(/^[>›\s]+|[>›\s]+$/g, ''));
+        j += 1;
+        // If the breadcrumb already came as a single "Shopee > ..." line, stop immediately
+        if (seg.includes('>')) break;
+      }
+      if (crumbs.length > 0) {
+        specs.push({
+          label: line,
+          value: crumbs.join(' > ').replace(/\s*>\s*/g, ' > '),
+        });
+      }
+      i = j;
+      continue;
+    }
+
+    // Case 3: Alternating "Label\nValue" (standard Shopee/TikTok innerText layout)
+    if (i + 1 < lines.length) {
+      specs.push({ label: line, value: lines[i + 1] });
+      i += 2;
+    } else {
+      i += 1;
+    }
+  }
+
+  return sanitizeSpecifications(specs);
+}
+
+function parseProductDescription(text = '') {
+  if (!text) return '';
+  const startRe =
+    /(?:^|\n)[ \t]*(?:รายละเอียดสินค้า|คำอธิบายสินค้า|เกี่ยวกับสินค้านี้|Product Description|About this product)[ \t]*[:：]?[ \t]*\n/i;
+  const startMatch = text.match(startRe);
+  if (!startMatch || startMatch.index === undefined) return '';
+
+  let body = text.slice(startMatch.index + startMatch[0].length);
+  const stopRe =
+    /\n[ \t]*(?:คะแนนของสินค้า|การให้คะแนนสินค้า|รีวิวจากลูกค้า|รีวิวสินค้า|สินค้าจากร้านเดียวกัน|คุณอาจชอบสิ่งนี้|สินค้าที่คุณอาจสนใจ|สินค้าที่คล้ายกัน|Product Ratings|Customer Reviews|From The Same Shop|You May Also Like|Similar Products)(?:[ \t]*\n|$)/i;
+  const stopMatch = body.match(stopRe);
+  if (stopMatch && stopMatch.index !== undefined) {
+    body = body.slice(0, stopMatch.index);
+  }
+
+  return body.trim().slice(0, 3500);
 }
 
 export function computePricePerUnit(promoPrice, normalPrice, sizeQuantity) {
@@ -376,6 +519,8 @@ export function parseRawTextHeuristics(rawText = '', urlHint = '', platformHint 
   const rating = parseRating(rawText);
   const soldCount = parseThaiSoldCount(rawText);
   const shopName = parseShopName(rawText);
+  const specifications = parseProductSpecifications(rawText);
+  const description = parseProductDescription(rawText);
   const pricePerUnit = computePricePerUnit(promoPrice, normalPrice, sizeQuantity);
 
   return {
@@ -394,6 +539,8 @@ export function parseRawTextHeuristics(rawText = '', urlHint = '', platformHint 
     rating,
     soldCount,
     shopName,
+    specifications,
+    description,
   };
 }
 
@@ -414,6 +561,8 @@ const AI_EXTRACTION_PROMPT = `คุณคือผู้เชี่ยวช�
   "rating": คะแนนรีวิว 0.0 - 5.0 (number หรือ null),
   "soldCount": จำนวนที่ขายแล้วเป็นตัวเลขเต็ม เช่น 1.2พัน = 1200, 1.5หมื่น = 15000 (number หรือ null),
   "shopName": "ชื่อร้านค้า (string)",
+  "specifications": [{ "label": "ชื่อหัวข้อข้อมูลจำเพาะ เช่น ยี่ห้อ, การรับประกัน, ส่งจาก", "value": "ค่าข้อมูลจำเพาะ" }],
+  "description": "รายละเอียดสินค้า คำอธิบาย จุดเด่น วิธีใช้ หรือส่วนประกอบที่พบ (string)",
   "suggestedCategory": "หมวดหมู่สินค้าภาษาไทยสั้นๆ เช่น สกินแคร์, อาหารเสริม, เครื่องดื่ม, ของใช้ในบ้าน, แฟชั่น, อุปกรณ์ไอที (string)"
 }
 
@@ -458,6 +607,8 @@ function sanitizeAiJson(raw) {
     rating: rating !== null ? Math.min(5, Math.max(0, Number(rating.toFixed(1)))) : null,
     soldCount: soldCount !== null ? Math.max(0, Math.round(soldCount)) : null,
     shopName: String(raw.shopName || '').trim(),
+    specifications: sanitizeSpecifications(raw.specifications),
+    description: String(raw.description || '').trim(),
     category: String(raw.suggestedCategory || '').trim(),
   };
 }
@@ -724,6 +875,8 @@ export async function extractFromUrl(rawUrl, aiConfig = {}) {
     rating: null,
     soldCount: null,
     shopName: slugInfo.shopName || '',
+    specifications: [],
+    description: '',
     imageUrl: '',
   };
 
@@ -823,6 +976,12 @@ export async function extractFromUrl(rawUrl, aiConfig = {}) {
           : null) ?? heuristic.rating,
       soldCount: heuristic.soldCount,
       shopName: ld?.brand?.name || ld?.seller?.name || heuristic.shopName || baseDraft.shopName,
+      specifications: heuristic.specifications || [],
+      description:
+        (typeof ld?.description === 'string' ? decodeHtmlEntities(ld.description).trim() : '') ||
+        heuristic.description ||
+        meta.description ||
+        '',
       imageUrl:
         (Array.isArray(ld?.image) ? ld.image[0] : ld?.image) || meta.image || '',
     };
@@ -876,18 +1035,94 @@ export async function extractFromUrl(rawUrl, aiConfig = {}) {
   }
 }
 
-export async function extractFromText({ text = '', url = '', platformHint = '', aiConfig = {} }) {
+export async function extractFromText({
+  text = '',
+  url = '',
+  platformHint = '',
+  titleHint = '',
+  descriptionHint = '',
+  specificationsHint = null,
+  specsTextHint = '',
+  imageUrl = '',
+  ldHint = null,
+  fromBookmarklet = false,
+  aiConfig = {},
+}) {
   const cleaned = text.trim();
-  if (!cleaned) {
+  if (!cleaned && !titleHint && !descriptionHint && !specsTextHint) {
     return {
       status: 'error',
-      source: 'text',
+      source: fromBookmarklet ? 'bookmarklet' : 'text',
       message: 'กรุณาวางข้อความที่ก๊อปปี้มาจากหน้าสินค้า',
       data: null,
     };
   }
 
-  const heuristic = parseRawTextHeuristics(cleaned, url, platformHint);
+  const cleanTitleHint = String(titleHint || '')
+    .replace(/\s*[|\-–]\s*(Shopee Thailand|Shopee|TikTok Shop|TikTok).*$/i, '')
+    .trim();
+
+  const heuristic = parseRawTextHeuristics(
+    cleanTitleHint ? `${cleanTitleHint}\n${cleaned}` : cleaned,
+    url,
+    platformHint
+  );
+
+  // Enrich with structured DOM hints from bookmarklet (title, specs, description, JSON-LD, og:image)
+  if (cleanTitleHint && cleanTitleHint.length >= 6) {
+    heuristic.productName = cleanTitleHint;
+  }
+  const domSpecs = sanitizeSpecifications(specificationsHint);
+  if (domSpecs.length > 0) {
+    heuristic.specifications = domSpecs;
+  } else if (specsTextHint) {
+    const parsedFromHint = parseProductSpecifications(
+      `ข้อมูลจำเพาะของสินค้า\n${specsTextHint}`
+    );
+    if (parsedFromHint.length > 0) {
+      heuristic.specifications = parsedFromHint;
+    }
+  }
+  const cleanDescHint = String(descriptionHint || '').trim();
+  if (cleanDescHint) {
+    heuristic.description = cleanDescHint;
+  } else if (!heuristic.description && ldHint?.description) {
+    heuristic.description = String(ldHint.description).trim();
+  }
+  if (imageUrl) {
+    heuristic.imageUrl = imageUrl;
+  }
+  if (ldHint && typeof ldHint === 'object') {
+    if (ldHint.name && !cleanTitleHint) {
+      heuristic.productName = String(ldHint.name).trim();
+    }
+    const ldPrice = parseFloat(ldHint.price);
+    const ldHigh = parseFloat(ldHint.highPrice);
+    if (!heuristic.promoPrice && !Number.isNaN(ldPrice)) {
+      heuristic.promoPrice = ldPrice;
+    }
+    if (!heuristic.normalPrice && !Number.isNaN(ldHigh)) {
+      heuristic.normalPrice = ldHigh;
+    }
+    if (!heuristic.rating && ldHint.rating) {
+      const r = parseFloat(ldHint.rating);
+      if (!Number.isNaN(r) && r >= 0 && r <= 5) heuristic.rating = Number(r.toFixed(1));
+    }
+    if (!heuristic.shopName && ldHint.brand) {
+      heuristic.shopName = String(ldHint.brand).trim();
+    }
+    heuristic.discountPercent = parseDiscountPercent(
+      cleaned,
+      heuristic.normalPrice,
+      heuristic.promoPrice
+    );
+    heuristic.pricePerUnit = computePricePerUnit(
+      heuristic.promoPrice,
+      heuristic.normalPrice,
+      heuristic.sizeQuantity
+    );
+  }
+
   let finalData = { ...heuristic };
   let usedAI = false;
   let aiWarning = '';
@@ -895,7 +1130,7 @@ export async function extractFromText({ text = '', url = '', platformHint = '', 
   if (resolveAiConfig(aiConfig)) {
     try {
       const aiRes = await extractWithAI({
-        text: `${url ? `URL: ${url}\n` : ''}${cleaned}`,
+        text: `${url ? `URL: ${url}\n` : ''}${cleanTitleHint ? `Title: ${cleanTitleHint}\n` : ''}${cleaned}`,
         aiConfig,
       });
       if (aiRes?.data) {
@@ -905,7 +1140,17 @@ export async function extractFromText({ text = '', url = '', platformHint = '', 
           ...Object.fromEntries(
             Object.entries(aiRes.data).filter(([, v]) => v !== null && v !== '')
           ),
+          // Preserve full verbatim DOM description & specs if bookmarklet/heuristic already captured richer data
+          specifications:
+            heuristic.specifications?.length >= (aiRes.data.specifications?.length || 0)
+              ? heuristic.specifications
+              : aiRes.data.specifications || heuristic.specifications || [],
+          description:
+            heuristic.description && heuristic.description.length > (aiRes.data.description?.length || 0)
+              ? heuristic.description
+              : aiRes.data.description || heuristic.description || '',
           productUrl: normalizeUrl(url || heuristic.productUrl),
+          imageUrl: imageUrl || heuristic.imageUrl || '',
         };
         if (platformHint && platformHint !== 'unknown') {
           finalData.platform = platformHint;
@@ -917,16 +1162,24 @@ export async function extractFromText({ text = '', url = '', platformHint = '', 
         );
       }
     } catch (err) {
-      aiWarning = ` (AI Fallback ใช้งานระบบแกะข้อความในตัวแทน: ${err.message})`;
+      aiWarning = ` (ใช้งาน Smart Parser ในตัวแทน: ${err.message})`;
     }
   }
 
+  const source = fromBookmarklet
+    ? 'bookmarklet'
+    : usedAI
+      ? 'text-ai'
+      : 'text-parser';
+
   return {
     status: 'success',
-    source: usedAI ? 'text-ai' : 'text-parser',
-    message: usedAI
-      ? 'แกะข้อมูลจากข้อความดิบด้วย AI เรียบร้อยแล้ว กรุณาตรวจสอบก่อนบันทึก'
-      : `แกะข้อมูลจากข้อความดิบด้วย Smart Parser เรียบร้อยแล้ว${aiWarning} กรุณาตรวจสอบก่อนบันทึก`,
+    source,
+    message: fromBookmarklet
+      ? `ดึงข้อมูลจากหน้า ${finalData.platform === 'tiktok' ? 'TikTok Shop' : 'Shopee'} ผ่าน Bookmarklet สำเร็จ${usedAI ? ' (เสริมความแม่นยำด้วย AI)' : ''} กรุณาตรวจสอบก่อนบันทึก`
+      : usedAI
+        ? 'แกะข้อมูลจากข้อความดิบด้วย AI เรียบร้อยแล้ว กรุณาตรวจสอบก่อนบันทึก'
+        : `แกะข้อมูลจากข้อความดิบด้วย Smart Parser เรียบร้อยแล้ว${aiWarning} กรุณาตรวจสอบก่อนบันทึก`,
     data: finalData,
   };
 }

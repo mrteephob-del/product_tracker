@@ -1,6 +1,11 @@
 import type { CompetitorProduct } from '../types/product';
 import { formatDateTimeThai, getPlatformLabel } from './format';
 
+function formatSpecificationsText(p: CompetitorProduct): string {
+  if (!Array.isArray(p.specifications) || p.specifications.length === 0) return '';
+  return p.specifications.map((s) => `${s.label}: ${s.value}`).join(' | ');
+}
+
 function mapProductToRow(p: CompetitorProduct, index: number) {
   return {
     'ลำดับ': index + 1,
@@ -18,6 +23,8 @@ function mapProductToRow(p: CompetitorProduct, index: number) {
     'ราคาต่อหน่วย (บาท)': p.pricePerUnit ?? '',
     'คะแนนรีวิว': p.rating ?? '',
     'ยอดขาย (ชิ้น)': p.soldCount ?? '',
+    'ข้อมูลจำเพาะของสินค้า': formatSpecificationsText(p),
+    'รายละเอียดสินค้า': p.description || '',
     'แท็ก': p.tags.join(', '),
     'หมายเหตุ': p.notes || '',
     'ลิงก์สินค้า': p.productUrl || '',
@@ -55,6 +62,8 @@ export async function exportToExcel(products: CompetitorProduct[], filenamePrefi
     { wch: 16 },
     { wch: 11 },
     { wch: 14 },
+    { wch: 44 },
+    { wch: 48 },
     { wch: 22 },
     { wch: 32 },
     { wch: 40 },
@@ -129,7 +138,7 @@ function doPost(e) {
       "ID", "ชื่อสินค้า", "แพลตฟอร์ม", "ชื่อร้านค้า", "หมวดหมู่",
       "ราคาปกติ", "ราคาโปรโมชั่น", "ส่วนลด (%)", "รายละเอียดโปรโมชั่น",
       "ขนาดบรรจุ", "จำนวนหน่วย", "หน่วย", "ราคาต่อหน่วย",
-      "คะแนนรีวิว", "ยอดขาย", "แท็ก", "หมายเหตุ", "ลิงก์สินค้า", "อัปเดตล่าสุด"
+      "คะแนนรีวิว", "ยอดขาย", "ข้อมูลจำเพาะของสินค้า", "รายละเอียดสินค้า", "แท็ก", "หมายเหตุ", "ลิงก์สินค้า", "อัปเดตล่าสุด"
     ];
 
     const products = Array.isArray(body.products) ? body.products : [];
@@ -153,6 +162,8 @@ function doPost(e) {
         p.pricePerUnit ?? "",
         p.rating ?? "",
         p.soldCount ?? "",
+        Array.isArray(p.specifications) ? p.specifications.map(function(s){ return s.label + ": " + s.value; }).join(" | ") : "",
+        p.description || "",
         Array.isArray(p.tags) ? p.tags.join(", ") : "",
         p.notes || "",
         p.productUrl || "",

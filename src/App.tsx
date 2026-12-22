@@ -1,8 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
-import { CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { CheckCircle2, AlertCircle, X, Loader2 } from 'lucide-react';
 import type {
   AppSettings,
   CompetitorProduct,
+  Platform,
   ProductDraft,
 } from './types/product';
 import {
@@ -12,7 +13,15 @@ import {
   saveSettings,
 } from './utils/storage';
 import { exportToCsv, exportToExcel } from './utils/export';
-import { checkApiHealth, syncProductsToGoogleSheets } from './utils/api';
+import {
+  checkApiHealth,
+  extractProductByText,
+  syncProductsToGoogleSheets,
+} from './utils/api';
+import {
+  parseBookmarkletHash,
+  type BookmarkletClipPayload,
+} from './utils/bookmarklet';
 import { Header } from './components/Header';
 import { SmartIntakePanel } from './components/SmartIntakePanel';
 import { SummaryStats } from './components/SummaryStats';
@@ -20,6 +29,7 @@ import { ProductTable } from './components/ProductTable';
 import { ProductFormModal } from './components/ProductFormModal';
 import { CompareModal } from './components/CompareModal';
 import { SettingsModal } from './components/SettingsModal';
+import { BookmarkletModal } from './components/BookmarkletModal';
 
 interface ToastState {
   id: number;
@@ -40,9 +50,13 @@ export default function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'sheets' | 'ai' | 'data'>('sheets');
+  const [bookmarkletOpen, setBookmarkletOpen] = useState(false);
+  const [isProcessingClip, setIsProcessingClip] = useState(false);
   const [isSyncingSheets, setIsSyncingSheets] = useState(false);
 
   const [toast, setToast] = useState<ToastState | null>(null);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   useEffect(() => {
     saveProducts(products);
@@ -65,20 +79,99 @@ export default function App() {
       if (e.key === 'Escape') {
         if (activeDraft) setActiveDraft(null);
         else if (compareOpen) setCompareOpen(false);
+        else if (bookmarkletOpen) setBookmarkletOpen(false);
         else if (settingsOpen) setSettingsOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeDraft, compareOpen, settingsOpen]);
+  }, [activeDraft, compareOpen, bookmarkletOpen, settingsOpen]);
 
-  function showToast(message: string, type: 'success' | 'error' = 'success') {
-    const id = Date.now();
-    setToast({ id, type, message });
-    setTimeout(() => {
-      setToast((cur) => (cur?.id === id ? null : cur));
-    }, 4200);
-  }
+  const showToast = useCallback(
+    (message: string, type: 'success' | 'error' = 'success') => {
+      const id = Date.now();
+      setToast({ id, type, message });
+      setTimeout(() => {
+        setToast((cur) => (cur?.id === id ? null : cur));
+      }, 4200);
+    },
+    []
+  );
+
+  const processBookmarkletClip = useCallback(
+    async (clip: BookmarkletClipPayload) => {
+      setIsProcessingClip(true);
+      try {
+        const res = await extractProductByText({
+          text: clip.x,
+          url: clip.u,
+          titleHint: clip.t,
+          descriptionHint: clip.desc || '',
+          specificationsHint: clip.specs && clip.specs.length > 0 ? clip.specs : null,
+          specsTextHint: clip.specsText || '',
+          imageUrl: clip.i,
+          ldHint: clip.ld || null,
+          fromBookmarklet: true,
+          settings: settingsRef.current,
+        });
+
+        const d = res.data || {};
+        setDraftBanner(
+          res.message || 'ดึงข้อมูลจาก Bookmarklet เรียบร้อยแล้ว กรุณาตรวจสอบก่อนบันทึก'
+        );
+        setActiveDraft({
+          productName: d.productName || clip.t || '',
+          platform: (d.platform as Platform) || 'shopee',
+          productUrl: d.productUrl || clip.u || '',
+          normalPrice: d.normalPrice ?? null,
+          promoPrice: d.promoPrice ?? null,
+          discountPercent: d.discountPercent ?? 0,
+          promoDetails: d.promoDetails || '',
+          sizeText: d.sizeText || '',
+          sizeQuantity: d.sizeQuantity ?? null,
+          sizeUnit: d.sizeUnit || '',
+          pricePerUnit: d.pricePerUnit ?? null,
+          rating: d.rating ?? null,
+          soldCount: d.soldCount ?? null,
+          shopName: d.shopName || '',
+          specifications: Array.isArray(d.specifications)
+            ? d.specifications
+            : clip.specs || [],
+          description: d.description || clip.desc || '',
+          category: d.category || '',
+          tags: Array.isArray(d.tags) ? d.tags : [],
+          notes: d.notes || '',
+          imageUrl: d.imageUrl || clip.i || '',
+          source: 'bookmarklet',
+        });
+        showToast('รับข้อมูลสินค้าจาก Bookmarklet เรียบร้อยแล้ว');
+      } catch {
+        showToast('ไม่สามารถแกะข้อมูลจาก Bookmarklet ได้ กรุณาลองอีกครั้ง', 'error');
+      } finally {
+        setIsProcessingClip(false);
+      }
+    },
+    [showToast]
+  );
+
+  // Listen to incoming #clip=... hash from the Bookmarklet on initial load and subsequent clicks
+  useEffect(() => {
+    const consumeHashIfPresent = () => {
+      const clip = parseBookmarkletHash(window.location.hash);
+      if (!clip) return;
+      // Clear hash cleanly so page reload won't re-open the same clip
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search
+      );
+      processBookmarkletClip(clip);
+    };
+
+    consumeHashIfPresent();
+    window.addEventListener('hashchange', consumeHashIfPresent);
+    return () => window.removeEventListener('hashchange', consumeHashIfPresent);
+  }, [processBookmarkletClip]);
 
   const existingCategories = useMemo(
     () => Array.from(new Set(products.map((p) => p.category).filter(Boolean))),
@@ -107,6 +200,8 @@ export default function App() {
       rating: null,
       soldCount: null,
       shopName: '',
+      specifications: [],
+      description: '',
       category: 'อาหารเสริม',
       tags: [],
       notes: '',
@@ -145,6 +240,8 @@ export default function App() {
                 rating: draft.rating,
                 soldCount: draft.soldCount,
                 shopName: draft.shopName,
+                specifications: draft.specifications,
+                description: draft.description,
                 category: draft.category,
                 tags: draft.tags,
                 notes: draft.notes,
@@ -175,6 +272,8 @@ export default function App() {
         rating: draft.rating,
         soldCount: draft.soldCount,
         shopName: draft.shopName,
+        specifications: draft.specifications,
+        description: draft.description,
         category: draft.category || 'อื่นๆ',
         tags: draft.tags,
         notes: draft.notes,
@@ -264,8 +363,16 @@ export default function App() {
         onExportCsv={handleExportCsv}
         onSyncSheets={() => handleSyncSheets()}
         onOpenSettings={handleOpenSettings}
+        onOpenBookmarklet={() => setBookmarkletOpen(true)}
         onManualAdd={handleOpenManualAdd}
       />
+
+      {isProcessingClip && (
+        <div className="bg-[#26221E] text-[#FAF8F4] text-xs py-2.5 px-4 flex items-center justify-center gap-2">
+          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E59D7B]" />
+          <span>กำลังรับและแกะข้อมูลสินค้าจาก Bookmarklet...</span>
+        </div>
+      )}
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* 1. Smart URL Input & Smart Fallback */}
@@ -277,6 +384,7 @@ export default function App() {
             setActiveDraft(draft);
           }}
           onOpenSettings={handleOpenSettings}
+          onOpenBookmarklet={() => setBookmarkletOpen(true)}
         />
 
         {/* 2. KPI Summary Strip */}
@@ -317,6 +425,13 @@ export default function App() {
           onClose={() => setCompareOpen(false)}
         />
       )}
+
+      {/* Bookmarklet 1-Click Clipper Modal */}
+      <BookmarkletModal
+        open={bookmarkletOpen}
+        onClose={() => setBookmarkletOpen(false)}
+        onSimulateClip={processBookmarkletClip}
+      />
 
       {/* Settings Modal (Google Sheets / AI / Data) */}
       <SettingsModal

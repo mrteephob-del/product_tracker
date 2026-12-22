@@ -12,6 +12,7 @@ import {
   Wand2,
   ClipboardPaste,
   Settings,
+  Bookmark,
 } from 'lucide-react';
 import type { AppSettings, ExtractionResponse, Platform, ProductDraft } from '../types/product';
 import { detectPlatformFromUrl } from '../utils/format';
@@ -29,6 +30,7 @@ interface SmartIntakePanelProps {
   serverAiAvailable: boolean;
   onExtracted: (draft: ProductDraft, bannerMessage: string) => void;
   onOpenSettings: (tab?: 'sheets' | 'ai' | 'data') => void;
+  onOpenBookmarklet: () => void;
 }
 
 const SAMPLE_SHOPEE_TEXT = `[พร้อมส่ง] มัทฉะออร์แกนิก แท้ 100% จากอุจิ ญี่ปุ่น เกรดพิธีการ 100 กรัม ชงง่ายไม่ขม
@@ -49,6 +51,7 @@ export function SmartIntakePanel({
   serverAiAvailable,
   onExtracted,
   onOpenSettings,
+  onOpenBookmarklet,
 }: SmartIntakePanelProps) {
   const [activeTab, setActiveTab] = useState<IntakeTab>('url');
   const [urlInput, setUrlInput] = useState('');
@@ -115,6 +118,8 @@ export function SmartIntakePanel({
       rating: d.rating ?? null,
       soldCount: d.soldCount ?? null,
       shopName: d.shopName || '',
+      specifications: Array.isArray(d.specifications) ? d.specifications : [],
+      description: d.description || '',
       category: d.category || '',
       tags: Array.isArray(d.tags) ? d.tags : [],
       notes: d.notes || '',
@@ -387,10 +392,11 @@ export function SmartIntakePanel({
             </span>
             <button
               type="button"
-              onClick={() => setActiveTab('text')}
-              className="text-[#B85D3B] hover:underline font-medium"
+              onClick={onOpenBookmarklet}
+              className="inline-flex items-center gap-1 text-[#B85D3B] hover:underline font-medium"
             >
-              ลิงก์ถูกบล็อก? ใช้ Smart Fallback →
+              <Bookmark className="w-3.5 h-3.5" />
+              ติด Login Wall? ใช้ปุ่มดึง 1 คลิก (Bookmarklet) →
             </button>
           </div>
         </form>
@@ -681,6 +687,8 @@ export function SmartIntakePanel({
                           rating: null,
                           soldCount: null,
                           shopName: '',
+                          specifications: [],
+                          description: '',
                           category: '',
                           tags: [],
                           notes: '',
@@ -721,6 +729,14 @@ export function SmartIntakePanel({
               <>
                 <button
                   type="button"
+                  onClick={onOpenBookmarklet}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#B85D3B] text-white hover:bg-[#9F4C2D] transition-colors"
+                >
+                  <Bookmark className="w-3.5 h-3.5" />
+                  ติดตั้งปุ่มดึง 1 คลิก (แนะนำ — ไม่โดนบล็อก)
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setActiveTab('text');
                     setFeedback(null);
@@ -728,7 +744,7 @@ export function SmartIntakePanel({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#26221E] text-white hover:bg-[#3A342E] transition-colors"
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  ใช้ Smart Fallback: วางข้อความดิบ
+                  วางข้อความดิบ
                 </button>
                 <button
                   type="button"

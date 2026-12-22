@@ -204,6 +204,48 @@ export function CompareModal({ products, onClose }: CompareModalProps) {
                 </tr>
 
                 <tr>
+                  <td className="py-3.5 px-4 text-xs font-medium text-[#736C62] bg-[#FCFBF8] align-top">
+                    ข้อมูลจำเพาะของสินค้า
+                  </td>
+                  {products.map((p) => (
+                    <td key={p.id} className="py-3.5 px-4 text-xs text-[#423E38] align-top">
+                      {p.specifications && p.specifications.length > 0 ? (
+                        <dl className="space-y-1 max-h-48 overflow-y-auto pr-1">
+                          {p.specifications.map((s, idx) => (
+                            <div
+                              key={idx}
+                              className="flex flex-col py-0.5 border-b border-[#F2ECE3] last:border-b-0"
+                            >
+                              <dt className="text-[10px] text-[#8A8277]">{s.label}</dt>
+                              <dd className="text-xs text-[#1F1D1A] font-medium">{s.value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : (
+                        <span className="text-[#A59D92]">—</span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+
+                <tr>
+                  <td className="py-3.5 px-4 text-xs font-medium text-[#736C62] bg-[#FCFBF8] align-top">
+                    รายละเอียดสินค้า
+                  </td>
+                  {products.map((p) => (
+                    <td key={p.id} className="py-3.5 px-4 text-xs text-[#423E38] align-top">
+                      {p.description ? (
+                        <div className="whitespace-pre-line leading-relaxed max-h-48 overflow-y-auto pr-1">
+                          {p.description}
+                        </div>
+                      ) : (
+                        <span className="text-[#A59D92]">—</span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+
+                <tr>
                   <td className="py-3.5 px-4 text-xs font-medium text-[#736C62] bg-[#FCFBF8]">
                     หมายเหตุ
                   </td>

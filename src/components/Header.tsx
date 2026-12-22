@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Loader2,
   Sparkles,
+  Bookmark,
 } from 'lucide-react';
 import type { AppSettings } from '../types/product';
 
@@ -22,6 +23,7 @@ interface HeaderProps {
   onExportCsv: () => void;
   onSyncSheets: () => void;
   onOpenSettings: (tab?: 'sheets' | 'ai' | 'data') => void;
+  onOpenBookmarklet: () => void;
   onManualAdd: () => void;
 }
 
@@ -34,6 +36,7 @@ export function Header({
   onExportCsv,
   onSyncSheets,
   onOpenSettings,
+  onOpenBookmarklet,
   onManualAdd,
 }: HeaderProps) {
   const [exportOpen, setExportOpen] = useState(false);
@@ -81,6 +84,17 @@ export function Header({
 
         {/* Actions */}
         <div className="flex items-center gap-2">
+          {/* 1-Click Bookmarklet Button */}
+          <button
+            type="button"
+            onClick={onOpenBookmarklet}
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-medium bg-[#FAF3EB] text-[#9E492A] border border-[#EED9C4] hover:bg-[#F5E8D9] transition-colors"
+            title="ติดตั้งปุ่ม Bookmarklet เพื่อดึงข้อมูลจากหน้า Shopee / TikTok Shop ใน 1 คลิก"
+          >
+            <Bookmark className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">ดึง 1 คลิก</span>
+          </button>
+
           {/* Status pill for AI */}
           <button
             type="button"

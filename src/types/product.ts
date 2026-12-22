@@ -2,11 +2,17 @@ export type Platform = 'shopee' | 'tiktok';
 
 export type ExtractionSource =
   | 'url'
+  | 'bookmarklet'
   | 'text-ai'
   | 'text-parser'
   | 'image-ai'
   | 'image-manual'
   | 'manual';
+
+export interface ProductSpecification {
+  label: string;
+  value: string;
+}
 
 export interface CompetitorProduct {
   id: string;
@@ -24,6 +30,8 @@ export interface CompetitorProduct {
   rating: number | null;
   soldCount: number | null;
   shopName: string;
+  specifications: ProductSpecification[];
+  description: string;
   category: string;
   tags: string[];
   notes: string;
@@ -49,6 +57,8 @@ export interface ProductDraft {
   rating: number | null;
   soldCount: number | null;
   shopName: string;
+  specifications: ProductSpecification[];
+  description: string;
   category: string;
   tags: string[];
   notes: string;

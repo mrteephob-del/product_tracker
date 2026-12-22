@@ -22,9 +22,13 @@ export function loadProducts(): CompetitorProduct[] {
     }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const cleaned = parsed.filter(
-      (item) => item && !LEGACY_MOCK_IDS.has(String(item.id || ''))
-    );
+    const cleaned = parsed
+      .filter((item) => item && !LEGACY_MOCK_IDS.has(String(item.id || '')))
+      .map((item) => ({
+        ...item,
+        specifications: Array.isArray(item.specifications) ? item.specifications : [],
+        description: typeof item.description === 'string' ? item.description : '',
+      }));
     if (cleaned.length !== parsed.length) {
       localStorage.setItem(PRODUCTS_KEY, JSON.stringify(cleaned));
     }

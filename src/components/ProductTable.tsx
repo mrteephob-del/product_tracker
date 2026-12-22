@@ -12,6 +12,11 @@ import {
   LayoutGrid,
   X,
   StickyNote,
+  FileText,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Check,
 } from 'lucide-react';
 import type {
   CompetitorProduct,
@@ -65,6 +70,24 @@ export function ProductTable({
     useState<`${SortField}:${SortDirection}`>('updatedAt:desc');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [expandedDescIds, setExpandedDescIds] = useState<string[]>([]);
+  const [copiedDescId, setCopiedDescId] = useState<string | null>(null);
+
+  function toggleDesc(id: string) {
+    setExpandedDescIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
+  async function copyDesc(id: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedDescId(id);
+      setTimeout(() => setCopiedDescId((cur) => (cur === id ? null : cur)), 1800);
+    } catch {
+      // ignore
+    }
+  }
 
   const categories = useMemo(() => {
     return Array.from(
@@ -85,6 +108,8 @@ export function ProductTable({
         const haystack = [
           p.productName,
           p.shopName,
+          p.description,
+          ...(p.specifications || []).flatMap((s) => [s.label, s.value]),
           p.category,
           p.promoDetails,
           p.sizeText,
@@ -386,9 +411,12 @@ export function ProductTable({
                                 )}
                               </div>
 
-                              {/* Tags & Notes preview */}
-                              {(p.tags.length > 0 || p.notes) && (
-                                <div className="mt-2 space-y-1">
+                              {/* Tags, Specs, Description & Notes preview */}
+                              {(p.tags.length > 0 ||
+                                (p.specifications && p.specifications.length > 0) ||
+                                p.description ||
+                                p.notes) && (
+                                <div className="mt-2 space-y-1.5">
                                   {p.tags.length > 0 && (
                                     <div className="flex flex-wrap gap-1">
                                       {p.tags.map((t) => (
@@ -399,6 +427,89 @@ export function ProductTable({
                                           #{t}
                                         </span>
                                       ))}
+                                    </div>
+                                  )}
+                                  {((p.specifications && p.specifications.length > 0) ||
+                                    p.description) && (
+                                    <div>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleDesc(p.id)}
+                                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B6359] hover:text-[#B85D3B] transition-colors"
+                                      >
+                                        <FileText className="w-3 h-3" />
+                                        <span>
+                                          {expandedDescIds.includes(p.id)
+                                            ? 'ซ่อนข้อมูลจำเพาะ & รายละเอียด'
+                                            : p.specifications?.length && p.description
+                                              ? `ดูข้อมูลจำเพาะ (${p.specifications.length}) & รายละเอียด`
+                                              : p.specifications?.length
+                                                ? `ดูข้อมูลจำเพาะของสินค้า (${p.specifications.length})`
+                                                : 'ดูรายละเอียดสินค้า'}
+                                        </span>
+                                        {expandedDescIds.includes(p.id) ? (
+                                          <ChevronUp className="w-3 h-3" />
+                                        ) : (
+                                          <ChevronDown className="w-3 h-3" />
+                                        )}
+                                      </button>
+                                      {expandedDescIds.includes(p.id) && (
+                                        <div className="mt-1.5 p-3 rounded-xl bg-[#FAF8F4] border border-[#EAE3D7] text-xs text-[#423E38] space-y-3 max-h-64 overflow-y-auto">
+                                          {p.specifications && p.specifications.length > 0 && (
+                                            <div>
+                                              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8C8479] mb-1.5">
+                                                ข้อมูลจำเพาะของสินค้า
+                                              </div>
+                                              <dl className="grid grid-cols-1 gap-1">
+                                                {p.specifications.map((s, idx) => (
+                                                  <div
+                                                    key={idx}
+                                                    className="grid grid-cols-12 gap-2 py-1 border-b border-[#EFEAE1] last:border-b-0"
+                                                  >
+                                                    <dt className="col-span-5 text-[11px] text-[#837B70] truncate" title={s.label}>
+                                                      {s.label}
+                                                    </dt>
+                                                    <dd className="col-span-7 text-[11px] text-[#1F1D1A] font-medium break-words">
+                                                      {s.value}
+                                                    </dd>
+                                                  </div>
+                                                ))}
+                                              </dl>
+                                            </div>
+                                          )}
+
+                                          {p.description && (
+                                            <div className={p.specifications?.length ? 'pt-2 border-t border-[#E6DFD4]' : ''}>
+                                              <div className="flex items-center justify-between gap-2 mb-1">
+                                                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8C8479]">
+                                                  รายละเอียดสินค้า
+                                                </span>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => copyDesc(p.id, p.description)}
+                                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-[#E6DFD4] text-[10px] text-[#6B6359] hover:text-[#1F1D1A]"
+                                                  title="คัดลอกรายละเอียดสินค้า"
+                                                >
+                                                  {copiedDescId === p.id ? (
+                                                    <>
+                                                      <Check className="w-3 h-3 text-[#2F6A47]" />
+                                                      คัดลอกแล้ว
+                                                    </>
+                                                  ) : (
+                                                    <>
+                                                      <Copy className="w-3 h-3" />
+                                                      คัดลอก
+                                                    </>
+                                                  )}
+                                                </button>
+                                              </div>
+                                              <div className="leading-relaxed whitespace-pre-line">
+                                                {p.description}
+                                              </div>
+                                            </div>
+                                          )}
+                                        </div>
+                                      )}
                                     </div>
                                   )}
                                   {p.notes && (
@@ -622,6 +733,56 @@ export function ProductTable({
                           : 'ไม่ระบุยอดขาย'}
                       </span>
                     </div>
+
+                    {((p.specifications && p.specifications.length > 0) || p.description) && (
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => toggleDesc(p.id)}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B6359] hover:text-[#B85D3B]"
+                        >
+                          <FileText className="w-3 h-3" />
+                          <span>
+                            {expandedDescIds.includes(p.id)
+                              ? 'ซ่อนข้อมูลจำเพาะ & รายละเอียด'
+                              : p.specifications?.length && p.description
+                                ? `ดูข้อมูลจำเพาะ (${p.specifications.length}) & รายละเอียด`
+                                : p.specifications?.length
+                                  ? `ดูข้อมูลจำเพาะ (${p.specifications.length})`
+                                  : 'ดูรายละเอียดสินค้า'}
+                          </span>
+                          {expandedDescIds.includes(p.id) ? (
+                            <ChevronUp className="w-3 h-3" />
+                          ) : (
+                            <ChevronDown className="w-3 h-3" />
+                          )}
+                        </button>
+                        {expandedDescIds.includes(p.id) && (
+                          <div className="mt-1.5 p-2.5 rounded-xl bg-white border border-[#EAE3D7] text-[11px] text-[#423E38] space-y-2.5 max-h-52 overflow-y-auto">
+                            {p.specifications && p.specifications.length > 0 && (
+                              <dl className="space-y-1">
+                                {p.specifications.map((s, idx) => (
+                                  <div
+                                    key={idx}
+                                    className="flex justify-between gap-2 py-0.5 border-b border-[#F2ECE3] last:border-b-0"
+                                  >
+                                    <dt className="text-[#837B70] shrink-0">{s.label}</dt>
+                                    <dd className="text-[#1F1D1A] font-medium text-right break-words">
+                                      {s.value}
+                                    </dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            )}
+                            {p.description && (
+                              <div className={`leading-relaxed whitespace-pre-line ${p.specifications?.length ? 'pt-2 border-t border-[#EFEAE1]' : ''}`}>
+                                {p.description}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {p.notes && (
                       <p className="text-[11px] text-[#837B70] line-clamp-2 italic">

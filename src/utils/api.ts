@@ -3,6 +3,7 @@ import type {
   CompetitorProduct,
   ExtractionResponse,
   Platform,
+  ProductSpecification,
 } from '../types/product';
 
 function buildAiConfig(settings: AppSettings) {
@@ -46,6 +47,13 @@ export async function extractProductByText(params: {
   text: string;
   url?: string;
   platformHint?: Platform | null;
+  titleHint?: string;
+  descriptionHint?: string;
+  specificationsHint?: ProductSpecification[] | null;
+  specsTextHint?: string;
+  imageUrl?: string;
+  ldHint?: Record<string, unknown> | null;
+  fromBookmarklet?: boolean;
   settings: AppSettings;
 }): Promise<ExtractionResponse> {
   const res = await fetch('/api/extract/text', {
@@ -55,6 +63,13 @@ export async function extractProductByText(params: {
       text: params.text,
       url: params.url || '',
       platformHint: params.platformHint || '',
+      titleHint: params.titleHint || '',
+      descriptionHint: params.descriptionHint || '',
+      specificationsHint: params.specificationsHint || null,
+      specsTextHint: params.specsTextHint || '',
+      imageUrl: params.imageUrl || '',
+      ldHint: params.ldHint || null,
+      fromBookmarklet: Boolean(params.fromBookmarklet),
       aiConfig: buildAiConfig(params.settings),
     }),
   });

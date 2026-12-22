@@ -7,6 +7,12 @@ import {
 const MAX_BODY_BYTES = 14 * 1024 * 1024; // 14MB for base64 screenshots
 
 function readJsonBody(req) {
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') {
+      return Promise.resolve(req.body ? JSON.parse(req.body) : {});
+    }
+    return Promise.resolve(req.body || {});
+  }
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
@@ -82,6 +88,13 @@ export async function handleApiRequest(req, res) {
         text: body.text || '',
         url: body.url || '',
         platformHint: body.platformHint || '',
+        titleHint: body.titleHint || '',
+        descriptionHint: body.descriptionHint || '',
+        specificationsHint: body.specificationsHint || null,
+        specsTextHint: body.specsTextHint || '',
+        imageUrl: body.imageUrl || '',
+        ldHint: body.ldHint || null,
+        fromBookmarklet: Boolean(body.fromBookmarklet),
         aiConfig: body.aiConfig || {},
       });
       sendJson(res, 200, result);
