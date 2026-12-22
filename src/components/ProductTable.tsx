@@ -1,0 +1,688 @@
+import { useState, useMemo } from 'react';
+import {
+  Search,
+  ArrowUpDown,
+  ExternalLink,
+  Pencil,
+  Trash2,
+  Star,
+  Store,
+  Scale,
+  LayoutList,
+  LayoutGrid,
+  X,
+  StickyNote,
+} from 'lucide-react';
+import type {
+  CompetitorProduct,
+  Platform,
+  SortDirection,
+  SortField,
+} from '../types/product';
+import {
+  formatBaht,
+  formatDateThai,
+  formatPricePerUnit,
+  formatSoldCount,
+  getEffectivePrice,
+} from '../utils/format';
+import { PlatformBadge } from './PlatformBadge';
+
+interface ProductTableProps {
+  products: CompetitorProduct[];
+  selectedIds: string[];
+  onToggleSelect: (id: string) => void;
+  onClearSelection: () => void;
+  onOpenCompare: () => void;
+  onEdit: (product: CompetitorProduct) => void;
+  onDelete: (id: string) => void;
+}
+
+const SORT_OPTIONS: { value: `${SortField}:${SortDirection}`; label: string }[] = [
+  { value: 'updatedAt:desc', label: 'อัปเดตล่าสุด' },
+  { value: 'promoPrice:asc', label: 'ราคาโปรฯ: ต่ำ → สูง' },
+  { value: 'promoPrice:desc', label: 'ราคาโปรฯ: สูง → ต่ำ' },
+  { value: 'pricePerUnit:asc', label: 'ราคาต่อหน่วย: ต่ำ → สูง' },
+  { value: 'pricePerUnit:desc', label: 'ราคาต่อหน่วย: สูง → ต่ำ' },
+  { value: 'soldCount:desc', label: 'ยอดขาย: มาก → น้อย' },
+  { value: 'rating:desc', label: 'คะแนนรีวิว: สูง → ต่ำ' },
+  { value: 'discountPercent:desc', label: 'ส่วนลด (%): มาก → น้อย' },
+];
+
+export function ProductTable({
+  products,
+  selectedIds,
+  onToggleSelect,
+  onClearSelection,
+  onOpenCompare,
+  onEdit,
+  onDelete,
+}: ProductTableProps) {
+  const [search, setSearch] = useState('');
+  const [platformFilter, setPlatformFilter] = useState<'all' | Platform>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [sortOption, setSortOption] =
+    useState<`${SortField}:${SortDirection}`>('updatedAt:desc');
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const categories = useMemo(() => {
+    return Array.from(
+      new Set(products.map((p) => p.category).filter(Boolean))
+    ).sort();
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const [field, dir] = sortOption.split(':') as [SortField, SortDirection];
+    const mult = dir === 'asc' ? 1 : -1;
+
+    return products
+      .filter((p) => {
+        if (platformFilter !== 'all' && p.platform !== platformFilter) return false;
+        if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
+        if (!q) return true;
+        const haystack = [
+          p.productName,
+          p.shopName,
+          p.category,
+          p.promoDetails,
+          p.sizeText,
+          p.notes,
+          ...p.tags,
+        ]
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(q);
+      })
+      .sort((a, b) => {
+        if (field === 'updatedAt') {
+          return (
+            (new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()) * mult
+          );
+        }
+        const getVal = (item: CompetitorProduct): number | null => {
+          if (field === 'promoPrice')
+            return getEffectivePrice(item.promoPrice, item.normalPrice);
+          if (field === 'pricePerUnit') return item.pricePerUnit;
+          if (field === 'soldCount') return item.soldCount;
+          if (field === 'rating') return item.rating;
+          if (field === 'discountPercent') return item.discountPercent;
+          return null;
+        };
+        const va = getVal(a);
+        const vb = getVal(b);
+        if (va === null && vb === null) return 0;
+        if (va === null) return 1; // push nulls to bottom
+        if (vb === null) return -1;
+        return (va - vb) * mult;
+      });
+  }, [products, search, platformFilter, categoryFilter, sortOption]);
+
+  const hasActiveFilters =
+    Boolean(search.trim()) || platformFilter !== 'all' || categoryFilter !== 'all';
+
+  function handleConfirmDelete(id: string) {
+    onDelete(id);
+    setConfirmDeleteId(null);
+  }
+
+  return (
+    <section className="bg-white rounded-3xl border border-[#E8E1D6] shadow-[0_2px_12px_rgba(31,29,26,0.03)] overflow-hidden">
+      {/* Toolbar */}
+      <div className="p-4 sm:p-5 border-b border-[#EFEAE1] space-y-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Search */}
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-[#9C9488] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="ค้นหาชื่อสินค้า, ร้านค้า, โปรโมชั่น, แท็ก..."
+              className="w-full pl-10 pr-8 py-2.5 rounded-xl bg-[#FCFBF8] border border-[#E4DDD2] text-sm text-[#1F1D1A] placeholder:text-[#A59D92] focus:outline-none focus:border-[#B85D3B] focus:bg-white transition-all"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9C9488] hover:text-[#1F1D1A]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Filters & Sort */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Platform Filter Pills */}
+            <div className="inline-flex p-0.5 rounded-xl bg-[#F4F0E9] border border-[#EAE3D7]">
+              {(
+                [
+                  { id: 'all', label: 'ทั้งหมด' },
+                  { id: 'shopee', label: 'Shopee' },
+                  { id: 'tiktok', label: 'TikTok' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setPlatformFilter(opt.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    platformFilter === opt.id
+                      ? 'bg-white text-[#1F1D1A] shadow-xs'
+                      : 'text-[#6E675E] hover:text-[#1F1D1A]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Category Dropdown */}
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-[#FCFBF8] border border-[#E4DDD2] text-xs font-medium text-[#423E38] focus:outline-none focus:border-[#B85D3B]"
+              aria-label="กรองตามหมวดหมู่"
+            >
+              <option value="all">ทุกหมวดหมู่</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+
+            {/* Sort Dropdown */}
+            <div className="relative inline-flex items-center">
+              <ArrowUpDown className="w-3.5 h-3.5 text-[#8A8277] absolute left-3 pointer-events-none" />
+              <select
+                value={sortOption}
+                onChange={(e) =>
+                  setSortOption(e.target.value as `${SortField}:${SortDirection}`)
+                }
+                className="pl-8 pr-3 py-2 rounded-xl bg-[#FCFBF8] border border-[#E4DDD2] text-xs font-medium text-[#423E38] focus:outline-none focus:border-[#B85D3B]"
+                aria-label="เรียงลำดับ"
+              >
+                {SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* View Toggle (Desktop) */}
+            <div className="hidden md:inline-flex p-0.5 rounded-xl bg-[#F4F0E9] border border-[#EAE3D7]">
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`p-1.5 rounded-lg transition-colors ${
+                  viewMode === 'table'
+                    ? 'bg-white text-[#1F1D1A] shadow-xs'
+                    : 'text-[#7D756B] hover:text-[#1F1D1A]'
+                }`}
+                title="มุมมองตาราง"
+              >
+                <LayoutList className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('cards')}
+                className={`p-1.5 rounded-lg transition-colors ${
+                  viewMode === 'cards'
+                    ? 'bg-white text-[#1F1D1A] shadow-xs'
+                    : 'text-[#7D756B] hover:text-[#1F1D1A]'
+                }`}
+                title="มุมมองการ์ด"
+              >
+                <LayoutGrid className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Comparison Selection Bar OR Result Count */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="text-[#837B70]">
+            แสดง <span className="font-semibold text-[#1F1D1A]">{filteredProducts.length}</span>{' '}
+            จากทั้งหมด {products.length} รายการ
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setPlatformFilter('all');
+                  setCategoryFilter('all');
+                }}
+                className="ml-2 text-[#B85D3B] hover:underline font-medium"
+              >
+                ล้างตัวกรอง
+              </button>
+            )}
+          </div>
+
+          {selectedIds.length > 0 && (
+            <div className="flex items-center gap-2 bg-[#FAF3EB] border border-[#EDD8C0] px-3 py-1.5 rounded-xl">
+              <span className="text-[#6B4E2E] font-medium">
+                เลือกไว้ {selectedIds.length} รายการ
+              </span>
+              <button
+                type="button"
+                disabled={selectedIds.length < 2}
+                onClick={onOpenCompare}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#26221E] text-white font-medium hover:bg-[#3A342E] disabled:opacity-40 transition-colors"
+              >
+                <Scale className="w-3.5 h-3.5" />
+                เปรียบเทียบเลย
+              </button>
+              <button
+                type="button"
+                onClick={onClearSelection}
+                className="text-[#8C7560] hover:text-[#1F1D1A] p-0.5"
+                title="ยกเลิกการเลือก"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Empty State */}
+      {filteredProducts.length === 0 ? (
+        <div className="py-16 px-6 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-[#F5F1EA] text-[#9C9488] flex items-center justify-center mx-auto mb-3">
+            <Search className="w-5 h-5" />
+          </div>
+          <p className="text-sm font-medium text-[#1F1D1A]">
+            {products.length === 0
+              ? 'ยังไม่มีรายการสินค้าคู่แข่งที่บันทึกไว้'
+              : 'ไม่พบสินค้าที่ตรงกับคำค้นหาหรือตัวกรอง'}
+          </p>
+          <p className="text-xs text-[#837B70] mt-1">
+            {products.length === 0
+              ? 'เริ่มต้นด้วยการวางลิงก์ Shopee / TikTok Shop หรือใช้ Smart Fallback ด้านบน'
+              : 'ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองเพื่อดูสินค้าทั้งหมด'}
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* DESKTOP TABLE VIEW */}
+          {viewMode === 'table' && (
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#FAF8F4] border-b border-[#EFEAE1] text-[11px] font-semibold uppercase tracking-wider text-[#837B70]">
+                    <th className="py-3.5 pl-5 pr-2 w-10">
+                      <span className="sr-only">เลือก</span>
+                    </th>
+                    <th className="py-3.5 px-3 min-w-[260px]">สินค้า &amp; ร้านค้า</th>
+                    <th className="py-3.5 px-3 whitespace-nowrap">แพลตฟอร์ม</th>
+                    <th className="py-3.5 px-3 whitespace-nowrap text-right">ราคา &amp; โปรโมชั่น</th>
+                    <th className="py-3.5 px-3 whitespace-nowrap text-right">ขนาด / ราคาต่อหน่วย</th>
+                    <th className="py-3.5 px-3 whitespace-nowrap text-right">รีวิว &amp; ยอดขาย</th>
+                    <th className="py-3.5 pl-3 pr-5 whitespace-nowrap text-right">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F2ECE3] text-sm">
+                  {filteredProducts.map((p) => {
+                    const effectivePrice = getEffectivePrice(p.promoPrice, p.normalPrice);
+                    const hasDiscount =
+                      p.normalPrice &&
+                      effectivePrice &&
+                      p.normalPrice > effectivePrice;
+                    const isSelected = selectedIds.includes(p.id);
+
+                    return (
+                      <tr
+                        key={p.id}
+                        className={`group transition-colors ${
+                          isSelected ? 'bg-[#FCF7F1]' : 'hover:bg-[#FCFBF8]'
+                        }`}
+                      >
+                        {/* Checkbox */}
+                        <td className="py-4 pl-5 pr-2 align-top">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => onToggleSelect(p.id)}
+                            disabled={!isSelected && selectedIds.length >= 4}
+                            className="mt-1 w-4 h-4 rounded border-[#D4CBBF] accent-[#26221E] cursor-pointer"
+                            title="เลือกเพื่อเปรียบเทียบ (สูงสุด 4 รายการ)"
+                          />
+                        </td>
+
+                        {/* Product & Shop */}
+                        <td className="py-4 px-3 align-top max-w-[340px]">
+                          <div className="flex items-start gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="font-medium text-[#1F1D1A] leading-snug line-clamp-2">
+                                {p.productName}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1.5 text-xs text-[#7D756B]">
+                                {p.shopName && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Store className="w-3.5 h-3.5 text-[#A49B8E]" />
+                                    {p.shopName}
+                                  </span>
+                                )}
+                                {p.category && (
+                                  <span className="px-2 py-0.5 rounded-md bg-[#F4F0E9] text-[#5E574E] text-[11px]">
+                                    {p.category}
+                                  </span>
+                                )}
+                                {p.productUrl && (
+                                  <a
+                                    href={p.productUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-0.5 text-[#B85D3B] hover:underline"
+                                  >
+                                    เปิดลิงก์
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                )}
+                              </div>
+
+                              {/* Tags & Notes preview */}
+                              {(p.tags.length > 0 || p.notes) && (
+                                <div className="mt-2 space-y-1">
+                                  {p.tags.length > 0 && (
+                                    <div className="flex flex-wrap gap-1">
+                                      {p.tags.map((t) => (
+                                        <span
+                                          key={t}
+                                          className="text-[11px] px-2 py-0.5 rounded-full bg-[#FAF8F4] text-[#7D756B] border border-[#ECE5D9]"
+                                        >
+                                          #{t}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                  {p.notes && (
+                                    <p className="text-[11px] text-[#8A8277] flex items-start gap-1 line-clamp-1">
+                                      <StickyNote className="w-3 h-3 shrink-0 mt-0.5 text-[#B5ABA0]" />
+                                      <span>{p.notes}</span>
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Platform */}
+                        <td className="py-4 px-3 align-top">
+                          <PlatformBadge platform={p.platform} />
+                          <div className="text-[11px] text-[#9C9488] mt-1.5">
+                            {formatDateThai(p.updatedAt)}
+                          </div>
+                        </td>
+
+                        {/* Pricing */}
+                        <td className="py-4 px-3 align-top text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {p.discountPercent > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#FDF1EC] text-[#B85D3B] tabular-nums">
+                                -{p.discountPercent}%
+                              </span>
+                            )}
+                            <span className="text-base font-semibold text-[#1F1D1A] tabular-nums">
+                              {formatBaht(effectivePrice)}
+                            </span>
+                          </div>
+                          {hasDiscount && (
+                            <div className="text-xs text-[#A59D92] line-through tabular-nums mt-0.5">
+                              {formatBaht(p.normalPrice)}
+                            </div>
+                          )}
+                          {p.promoDetails && (
+                            <div className="text-[11px] text-[#736C62] mt-1 max-w-[200px] ml-auto leading-relaxed">
+                              {p.promoDetails}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Size & Price per unit */}
+                        <td className="py-4 px-3 align-top text-right whitespace-nowrap">
+                          <div className="text-sm font-semibold text-[#B85D3B] tabular-nums">
+                            {formatPricePerUnit(p.pricePerUnit, p.sizeUnit)}
+                          </div>
+                          <div className="text-xs text-[#7D756B] mt-0.5">
+                            {p.sizeText || '—'}
+                          </div>
+                        </td>
+
+                        {/* Rating & Sold */}
+                        <td className="py-4 px-3 align-top text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1 text-sm font-medium text-[#1F1D1A] tabular-nums">
+                            {p.rating !== null ? (
+                              <>
+                                <Star className="w-3.5 h-3.5 fill-[#E1A834] text-[#E1A834]" />
+                                <span>{p.rating.toFixed(1)}</span>
+                              </>
+                            ) : (
+                              <span className="text-[#A59D92]">—</span>
+                            )}
+                          </div>
+                          <div className="text-xs text-[#7D756B] tabular-nums mt-0.5">
+                            {p.soldCount !== null
+                              ? `ขายแล้ว ${formatSoldCount(p.soldCount)}`
+                              : 'ไม่ระบุยอดขาย'}
+                          </div>
+                        </td>
+
+                        {/* Actions */}
+                        <td className="py-4 pl-3 pr-5 align-top text-right whitespace-nowrap">
+                          {confirmDeleteId === p.id ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleConfirmDelete(p.id)}
+                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#C84B31] text-white hover:bg-[#AA3B24]"
+                              >
+                                ลบเลย
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-2 py-1 rounded-lg text-xs text-[#6B6359] hover:bg-[#F3EFE8]"
+                              >
+                                ยกเลิก
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => onEdit(p)}
+                                className="p-2 rounded-xl text-[#736C62] hover:text-[#1F1D1A] hover:bg-[#F3EFE8] transition-colors"
+                                title="แก้ไขข้อมูล"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(p.id)}
+                                className="p-2 rounded-xl text-[#9C9488] hover:text-[#C84B31] hover:bg-[#FDF2EF] transition-colors"
+                                title="ลบรายการ"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* CARD VIEW (Always shown on mobile, or on desktop when Cards view selected) */}
+          <div
+            className={`p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 ${
+              viewMode === 'table' ? 'md:hidden' : ''
+            }`}
+          >
+            {filteredProducts.map((p) => {
+              const effectivePrice = getEffectivePrice(p.promoPrice, p.normalPrice);
+              const hasDiscount =
+                p.normalPrice && effectivePrice && p.normalPrice > effectivePrice;
+              const isSelected = selectedIds.includes(p.id);
+
+              return (
+                <article
+                  key={p.id}
+                  className={`rounded-2xl border p-4 flex flex-col justify-between gap-3.5 transition-all ${
+                    isSelected
+                      ? 'bg-[#FCF7F1] border-[#DFB99B]'
+                      : 'bg-[#FCFBF8] border-[#EAE3D7] hover:border-[#D8CEC0]'
+                  }`}
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => onToggleSelect(p.id)}
+                          disabled={!isSelected && selectedIds.length >= 4}
+                          className="w-4 h-4 rounded border-[#D4CBBF] accent-[#26221E] cursor-pointer"
+                        />
+                        <PlatformBadge platform={p.platform} />
+                      </div>
+                      {p.category && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#EFEAE1] text-[#5E574E] text-[11px] font-medium">
+                          {p.category}
+                        </span>
+                      )}
+                    </div>
+
+                    <div>
+                      <h3 className="text-sm font-semibold text-[#1F1D1A] leading-snug line-clamp-2">
+                        {p.productName}
+                      </h3>
+                      {p.shopName && (
+                        <div className="text-xs text-[#7D756B] mt-1 flex items-center gap-1">
+                          <Store className="w-3.5 h-3.5 text-[#A49B8E]" />
+                          <span className="truncate">{p.shopName}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Price & Unit Box */}
+                    <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-white border border-[#EFEAE1]">
+                      <div>
+                        <div className="text-[11px] text-[#8C8479]">ราคาโปรโมชั่น</div>
+                        <div className="flex items-baseline gap-1.5 mt-0.5">
+                          <span className="text-base font-bold text-[#1F1D1A] tabular-nums">
+                            {formatBaht(effectivePrice)}
+                          </span>
+                          {p.discountPercent > 0 && (
+                            <span className="text-[11px] font-semibold text-[#B85D3B]">
+                              -{p.discountPercent}%
+                            </span>
+                          )}
+                        </div>
+                        {hasDiscount && (
+                          <div className="text-[11px] text-[#A59D92] line-through tabular-nums">
+                            {formatBaht(p.normalPrice)}
+                          </div>
+                        )}
+                      </div>
+                      <div className="border-l border-[#F2ECE3] pl-2.5">
+                        <div className="text-[11px] text-[#8C8479]">ราคาต่อหน่วย</div>
+                        <div className="text-sm font-semibold text-[#B85D3B] tabular-nums mt-0.5">
+                          {formatPricePerUnit(p.pricePerUnit, p.sizeUnit)}
+                        </div>
+                        <div className="text-[11px] text-[#7D756B] truncate">
+                          {p.sizeText || '—'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {p.promoDetails && (
+                      <p className="text-xs text-[#6B6359] bg-[#F5F1EA]/70 px-2.5 py-1.5 rounded-lg">
+                        {p.promoDetails}
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-between text-xs text-[#736C62]">
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Star className="w-3.5 h-3.5 fill-[#E1A834] text-[#E1A834]" />
+                        {p.rating !== null ? p.rating.toFixed(1) : '—'}
+                      </span>
+                      <span className="tabular-nums">
+                        {p.soldCount !== null
+                          ? `ขายแล้ว ${formatSoldCount(p.soldCount)}`
+                          : 'ไม่ระบุยอดขาย'}
+                      </span>
+                    </div>
+
+                    {p.notes && (
+                      <p className="text-[11px] text-[#837B70] line-clamp-2 italic">
+                        “{p.notes}”
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Card Footer */}
+                  <div className="pt-2.5 border-t border-[#EFEAE1] flex items-center justify-between gap-2">
+                    {p.productUrl ? (
+                      <a
+                        href={p.productUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#B85D3B] hover:underline"
+                      >
+                        เปิดหน้าสินค้า
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    ) : (
+                      <span className="text-[11px] text-[#A59D92]">
+                        {formatDateThai(p.updatedAt)}
+                      </span>
+                    )}
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(p)}
+                        className="p-1.5 rounded-lg text-[#6B6359] hover:text-[#1F1D1A] hover:bg-[#EFEAE1]"
+                        title="แก้ไข"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      {confirmDeleteId === p.id ? (
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmDelete(p.id)}
+                          className="px-2 py-1 rounded-lg text-xs font-medium bg-[#C84B31] text-white"
+                        >
+                          ยืนยันลบ
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(p.id)}
+                          className="p-1.5 rounded-lg text-[#9C9488] hover:text-[#C84B31] hover:bg-[#FDF2EF]"
+                          title="ลบ"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

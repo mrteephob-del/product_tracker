@@ -1,0 +1,112 @@
+export type Platform = 'shopee' | 'tiktok';
+
+export type ExtractionSource =
+  | 'url'
+  | 'text-ai'
+  | 'text-parser'
+  | 'image-ai'
+  | 'image-manual'
+  | 'manual';
+
+export interface CompetitorProduct {
+  id: string;
+  productName: string;
+  platform: Platform;
+  productUrl: string;
+  normalPrice: number | null;
+  promoPrice: number | null;
+  discountPercent: number;
+  promoDetails: string;
+  sizeText: string;
+  sizeQuantity: number | null;
+  sizeUnit: string;
+  pricePerUnit: number | null;
+  rating: number | null;
+  soldCount: number | null;
+  shopName: string;
+  category: string;
+  tags: string[];
+  notes: string;
+  imageUrl?: string;
+  source: ExtractionSource;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductDraft {
+  id?: string;
+  productName: string;
+  platform: Platform;
+  productUrl: string;
+  normalPrice: number | null;
+  promoPrice: number | null;
+  discountPercent: number;
+  promoDetails: string;
+  sizeText: string;
+  sizeQuantity: number | null;
+  sizeUnit: string;
+  pricePerUnit: number | null;
+  rating: number | null;
+  soldCount: number | null;
+  shopName: string;
+  category: string;
+  tags: string[];
+  notes: string;
+  imageUrl?: string;
+  screenshotPreview?: string;
+  source: ExtractionSource;
+}
+
+export interface ExtractionResponse {
+  status: 'success' | 'partial' | 'blocked' | 'needs_ai_key' | 'error';
+  source: string;
+  message: string;
+  suggestFallback?: boolean;
+  data: Partial<ProductDraft> | null;
+}
+
+export interface AppSettings {
+  sheetsWebhookUrl: string;
+  sheetsSecret: string;
+  lastSyncedAt: string | null;
+  aiProvider: 'gemini' | 'openai';
+  aiApiKey: string;
+  aiModel: string;
+}
+
+export type SortField =
+  | 'updatedAt'
+  | 'promoPrice'
+  | 'pricePerUnit'
+  | 'soldCount'
+  | 'rating'
+  | 'discountPercent';
+
+export type SortDirection = 'asc' | 'desc';
+
+export const DEFAULT_CATEGORIES = [
+  'อาหารเสริม',
+  'สกินแคร์',
+  'เครื่องสำอาง',
+  'อาหารและเครื่องดื่ม',
+  'ของใช้ในบ้าน',
+  'แฟชั่น',
+  'อุปกรณ์ไอที',
+  'แม่และเด็ก',
+  'อื่นๆ',
+];
+
+export const COMMON_UNITS = [
+  'กรัม',
+  'กก.',
+  'มล.',
+  'ลิตร',
+  'ซอง',
+  'แคปซูล',
+  'เม็ด',
+  'ชิ้น',
+  'ขวด',
+  'กล่อง',
+  'แผ่น',
+  'แพ็ค',
+];
