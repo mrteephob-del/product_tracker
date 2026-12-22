@@ -104,9 +104,8 @@ export async function extractProductByText(params: {
 }
 
 export async function extractProductByImage(params: {
-  imageBase64?: string;
-  mimeType?: string;
-  images?: { base64: string; mimeType: string }[];
+  imageBase64: string;
+  mimeType: string;
   url?: string;
   platformHint?: Platform | null;
   settings: AppSettings;
@@ -115,9 +114,8 @@ export async function extractProductByImage(params: {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      imageBase64: params.imageBase64 || params.images?.[0]?.base64 || '',
-      mimeType: params.mimeType || params.images?.[0]?.mimeType || 'image/png',
-      images: params.images || [],
+      imageBase64: params.imageBase64,
+      mimeType: params.mimeType,
       url: params.url || '',
       platformHint: params.platformHint || '',
       aiConfig: buildAiConfig(params.settings),

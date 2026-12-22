@@ -7,7 +7,6 @@ import {
   Sparkles,
   ExternalLink,
   Plus,
-  Upload,
 } from 'lucide-react';
 import {
   COMMON_UNITS,
@@ -21,7 +20,6 @@ import {
   formatPricePerUnit,
 } from '../utils/format';
 import { ProductThumbnail } from './ProductThumbnail';
-import { compressImageToDataUrl } from '../utils/image';
 
 interface ProductFormModalProps {
   draft: ProductDraft | null;
@@ -263,44 +261,14 @@ export function ProductFormModal({
                     size="lg"
                   />
                   <div className="flex-1 w-full min-w-0 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="block text-xs font-medium text-[#423E38]">
-                        รูปภาพสินค้า (URL หรืออัปโหลดจากเครื่อง)
-                      </label>
-                      <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white border border-[#E3DCD0] text-[#423E38] hover:bg-[#F4EFE7] cursor-pointer transition-colors">
-                        <Upload className="w-3 h-3" />
-                        อัปโหลดรูป
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            if (!f) return;
-                            try {
-                              const compressed = await compressImageToDataUrl(f, 480, 0.78);
-                              updateField('imageUrl', compressed);
-                            } catch {
-                              // ignore
-                            }
-                            e.target.value = '';
-                          }}
-                        />
-                      </label>
-                    </div>
+                    <label className="block text-xs font-medium text-[#423E38]">
+                      รูปภาพสินค้า (URL)
+                    </label>
                     <input
-                      type="text"
-                      value={
-                        form.imageUrl?.startsWith('data:image/')
-                          ? ''
-                          : form.imageUrl || ''
-                      }
+                      type="url"
+                      value={form.imageUrl || ''}
                       onChange={(e) => updateField('imageUrl', e.target.value)}
-                      placeholder={
-                        form.imageUrl?.startsWith('data:image/')
-                          ? 'ใช้รูปภาพที่อัปโหลดจากเครื่องแล้ว (วาง URL ใหม่เพื่อแทนที่)'
-                          : 'https://down-th.img.susercontent.com/file/...'
-                      }
+                      placeholder="https://down-th.img.susercontent.com/file/..."
                       className="w-full px-3 py-2 rounded-xl bg-white border border-[#E3DCD0] text-xs text-[#1F1D1A] placeholder:text-[#A59D92] focus:outline-none focus:border-[#B85D3B]"
                     />
                     {form.images && form.images.length > 1 && (

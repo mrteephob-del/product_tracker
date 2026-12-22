@@ -176,8 +176,8 @@ function parseSizeAndUnit(text = ''): {
 function parseThaiSoldCount(text = ''): number | null {
   if (!text) return null;
   const patterns = [
-    /(?:ขายแล้ว|ขายไป|จำหน่ายแล้ว|sold)\s*[:：]?\s*(\d+(?:[.,]\d+)?)\s*(หมื่น|พัน|แสน|ล้าน|k|m|พันชิ้น|ชิ้น)?/i,
-    /(\d+(?:[.,]\d+)?)\s*(หมื่น|พัน|แสน|ล้าน|k|m)?\s*(?:ชิ้นที่ขายแล้ว|ขายแล้ว|sold)/i,
+    /(?:ขายแล้ว|ขายไป|ขายได้|จำหน่ายแล้ว|จำหน่ายไป|ยอดขาย|sold)\s*[:：]?\s*(\d+(?:[.,]\d+)?)\s*(หมื่น|พัน|แสน|ล้าน|k|m|พันชิ้น|ชิ้น)?/i,
+    /(\d+(?:[.,]\d+)?)\s*(หมื่น|พัน|แสน|ล้าน|k|m)?\s*(?:ชิ้นที่ขายแล้ว|ขายแล้ว|จำหน่ายไป|sold)/i,
   ];
   for (const re of patterns) {
     const m = text.match(re);
@@ -203,6 +203,7 @@ function parseRating(text = ''): number | null {
   const patterns = [
     /(?:คะแนน|rating|รีวิว|ดาว|★|⭐)\s*[:：]?\s*([0-5](?:\.\d{1,2})?)(?:\s*\/\s*5)?/i,
     /([0-5]\.\d)\s*(?:\/\s*5|ดาว|★|⭐|คะแนน)/i,
+    /([0-5]\.\d)\s*\(\s*[\d.,]+\s*(?:k|m|พัน|หมื่น)?\s*\)/i,
     /^([3-5]\.\d)\s*$/m,
   ];
   for (const re of patterns) {
@@ -215,14 +216,22 @@ function parseRating(text = ''): number | null {
   return null;
 }
 
+function normalizeSplitPrices(text = ''): string {
+  return text
+    .replace(/([฿])[ \t]*\n+[ \t]*(\d{1,3}(?:,\d{3})*|\d+)(?:[ \t]*\n*[ \t]*(\.\d{1,2}))?/g, '$1$2$3')
+    .replace(/(฿\d{1,3}(?:,\d{3})*|฿\d+)[ \t]*\n+[ \t]*(\.\d{1,2})/g, '$1$2');
+}
+
 function parsePricesFromText(text = ''): {
   normalPrice: number | null;
   promoPrice: number | null;
 } {
-  const normalMatch = text.match(
+  const normalizedText = normalizeSplitPrices(text);
+
+  const normalMatch = normalizedText.match(
     /(?:ราคาปกติ|ราคาเต็ม|จากปกติ|ปกติ)\s*[:：]?\s*฿?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+)/i
   );
-  const promoMatch = text.match(
+  const promoMatch = normalizedText.match(
     /(?:ราคาโปร(?:โมชั่น)?|ราคาพิเศษ|ลดเหลือ|เหลือเพียง)\s*[:：]?\s*฿?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+)/i
   );
   if (normalMatch && promoMatch) {
@@ -239,7 +248,7 @@ function parsePricesFromText(text = ''): {
   const regex =
     /(?:฿|THB)\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)|(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*(?:บาท|฿)/gi;
 
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of normalizedText.split(/\r?\n/)) {
     if (couponOrShippingLine.test(line)) continue;
     let m: RegExpExecArray | null;
     while ((m = regex.exec(line)) !== null) {
@@ -297,9 +306,21 @@ function parseDiscountPercent(
   return 0;
 }
 
-function parseShopName(text = ''): string {
+function parseShopName(text = '', platform: Platform = 'shopee'): string {
+  if (platform === 'tiktok') {
+    const ttPatterns = [
+      /(?:^|\n)[ \t]*(?:ขายโดย|จัดจำหน่ายโดย|Sold by)[ \t]*[:：]?[ \t]+([^\n|•]{2,60})/i,
+      /(?:ร้านค้า|ชื่อร้าน|Shop|Store)[ \t]*[:：][ \t]*([^\n|•]{2,60})/i,
+    ];
+    for (const re of ttPatterns) {
+      const m = text.match(re);
+      if (m) return m[1].trim().replace(/\s+/g, ' ');
+    }
+  }
+
   const explicitPatterns = [
-    /(?:ร้านค้า|ชื่อร้าน|ร้าน|จัดจำหน่ายโดย|ขายโดย|Shop|Store|Sold by)[ \t]*[:：][ \t]*([^\n|•]{2,60})/i,
+    /(?:ขายโดย|จัดจำหน่ายโดย|Sold by)[ \t]*[:：]?[ \t]+([^\n|•]{2,60})/i,
+    /(?:ร้านค้า|ชื่อร้าน|ร้าน|Shop|Store)[ \t]*[:：][ \t]*([^\n|•]{2,60})/i,
     /^([A-Za-z0-9ก-๙ ._&-]{2,45}(?:Official Store|Official Shop|Official|Mall))$/im,
   ];
   for (const re of explicitPatterns) {
@@ -333,22 +354,30 @@ function parseShopName(text = ''): string {
   return '';
 }
 
+function cleanProductTitle(title = ''): string {
+  return String(title || '')
+    .replace(/^(?:TopChoice|Mall|ร้านแนะนำ|Preferred\+?)\s+/i, '')
+    .replace(/\s*[|\-–]\s*(Shopee Thailand|Shopee|TikTok Shop|TikTok).*$/i, '')
+    .trim()
+    .slice(0, 260);
+}
+
 function pickProductName(text = ''): string {
   const lines = text
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
   const noiseRegex =
-    /^(หน้าหลัก|shop|shopee|shopee thailand|tiktok|tiktok shop|seller centre|เริ่มต้นขายสินค้า|ดาวน์โหลด|ติดตามเราบน|การแจ้งเตือน|ช่วยเหลือ|ไทย|ภาษาไทย|แชร์|แชร์:|รายการโปรด|ชื่นชอบ|เพิ่มลงรถเข็น|เพิ่มไปยังรถเข็น|ซื้อสินค้า|ซื้อเลย|จัดส่ง|การจัดส่ง|คะแนน|รีวิว|ratings|ขายแล้ว|฿[\d,.]+|\d+\.\d|ร้านค้า|ติดตาม|แชทเลย|ดูร้านค้า|โค้ดส่วนลด|โค้ดส่วนลดของร้านค้า|การันตี|การันตีโดย shopee|ตัวเลือกสินค้า|จำนวน|แจ้งลบสินค้านี้|การส่งคืนสินค้า|ขายส่ง)$/i;
+    /^(หน้าหลัก|shop|shopee|shopee thailand|tiktok|tiktok shop|seller centre|เริ่มต้นขายสินค้า|ดาวน์โหลด|ติดตามเราบน|การแจ้งเตือน|ช่วยเหลือ|ไทย|ภาษาไทย|แชร์|แชร์:|รายการโปรด|ชื่นชอบ|เพิ่มลงรถเข็น|เพิ่มไปยังรถเข็น|ซื้อสินค้า|ซื้อเลย|จัดส่ง|การจัดส่ง|จัดส่งฟรี|ส่งฟรี|คะแนน|รีวิว|ratings|ขายแล้ว|จำหน่ายไป|฿[\d,.]+|\d+\.\d|ร้านค้า|ติดตาม|แชทเลย|ดูร้านค้า|โค้ดส่วนลด|โค้ดส่วนลดของร้านค้า|การันตี|การันตีโดย shopee|ตัวเลือกสินค้า|จำนวน|จำนวน:|แจ้งลบสินค้านี้|การส่งคืนสินค้า|ขายส่ง|ค้นหา|topchoice|ไม่มีสินค้าในสต็อก)$/i;
   for (const line of lines) {
     if (line.length < 6) continue;
     if (/^https?:\/\//i.test(line)) continue;
     if (noiseRegex.test(line)) continue;
     if (/^[฿\d,.\s%-]+$/.test(line)) continue;
-    if (/^(?:ร้านค้า|ชื่อร้าน|ราคาปกติ|ราคาโปร|ออนไลน์เมื่อ|active\s)/i.test(line)) continue;
-    return line.slice(0, 180);
+    if (/^(?:ขายโดย|จัดจำหน่ายโดย|ร้านค้า|ชื่อร้าน|ราคาปกติ|ราคาโปร|ออนไลน์เมื่อ|active\s|TikTok Shop\s*>|Shopee\s*>)/i.test(line)) continue;
+    return cleanProductTitle(line);
   }
-  return lines[0]?.slice(0, 180) || '';
+  return cleanProductTitle(lines[0] || '');
 }
 
 function sanitizeSpecifications(list: unknown): ProductSpecification[] {
@@ -370,12 +399,32 @@ function sanitizeSpecifications(list: unknown): ProductSpecification[] {
   return out;
 }
 
-function parseProductSpecifications(text = ''): ProductSpecification[] {
+function parseProductSpecifications(
+  text = '',
+  platform: Platform = 'shopee'
+): ProductSpecification[] {
   if (!text) return [];
+  const specs: ProductSpecification[] = [];
+
+  if (platform === 'tiktok') {
+    const variantMatch = text.match(/(?:^|\n)[ \t]*ข้อมูลจำเพาะ[ \t]*[:：][ \t]+([^\n]{2,140})/i);
+    if (variantMatch) {
+      specs.push({ label: 'ตัวเลือกสินค้า', value: variantMatch[1].trim() });
+    }
+    const ttCrumb = text.match(/(?:^|\n)[ \t]*(TikTok Shop[ \t]*>[ \t]*[^\n]{4,180})/i);
+    if (ttCrumb) {
+      const parts = ttCrumb[1].split('>').map((s) => s.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        const catPath = parts.length > 3 ? parts.slice(0, -1).join(' > ') : parts.join(' > ');
+        specs.push({ label: 'หมวดหมู่', value: catPath });
+      }
+    }
+  }
+
   const startRe =
-    /(?:^|\n)[ \t]*(?:ข้อมูลจำเพาะของสินค้า|ข้อมูลจำเพาะ|รายละเอียดจำเพาะ|Product Specifications|Specifications)[ \t]*[:：]?[ \t]*\n/i;
+    /(?:^|\n)[ \t]*(?:ข้อมูลจำเพาะของสินค้า|ข้อมูลจำเพาะ|รายละเอียดจำเพาะ|Product Specifications|Specifications)[ \t]*\n/i;
   const startMatch = text.match(startRe);
-  if (!startMatch || startMatch.index === undefined) return [];
+  if (!startMatch || startMatch.index === undefined) return sanitizeSpecifications(specs);
 
   let body = text.slice(startMatch.index + startMatch[0].length);
   const stopRe =
@@ -388,7 +437,6 @@ function parseProductSpecifications(text = ''): ProductSpecification[] {
     .map((l) => l.trim())
     .filter(Boolean);
 
-  const specs: ProductSpecification[] = [];
   const nextKnownLabelRe =
     /^(?:คลัง|สต็อก|สต๊อก|ยี่ห้อ|แบรนด์|สินค้า|จำนวนสินค้า|น้ำหนัก|น้ำหนักสุทธิ|ปริมาณ|ขนาดบรรจุ|อายุการเก็บรักษา|วันหมดอายุ|ระยะเวลาการรับประกัน|ประเภทการประกัน|การรับประกัน|ส่งจาก|จัดส่งจาก|ประเทศต้นกำเนิด|ประเทศผู้ผลิต|แหล่งกำเนิด|เลขที่ใบจดแจ้ง|เลขที่ อย\.|รุ่น|วัสดุ|สี|Stock|Brand|Ships From|Warranty|Quantity|Product Origin)$/i;
 
@@ -479,7 +527,6 @@ const AI_EXTRACTION_PROMPT = `คุณคือผู้เชี่ยวช�
 async function callClientAI(params: {
   settings: AppSettings;
   text?: string;
-  images?: { base64: string; mimeType: string }[];
   imageBase64?: string;
   mimeType?: string;
 }) {
@@ -491,23 +538,18 @@ async function callClientAI(params: {
     params.settings.aiModel.trim() ||
     (provider === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash');
 
-  const imageList =
-    Array.isArray(params.images) && params.images.length > 0
-      ? params.images
-      : params.imageBase64
-        ? [{ base64: params.imageBase64, mimeType: params.mimeType || 'image/png' }]
-        : [];
-
   let raw: Record<string, unknown> | null = null;
 
   if (provider === 'openai') {
     const userContent: unknown[] = [];
     if (params.text) userContent.push({ type: 'text', text: params.text });
-    for (const img of imageList) {
-      const pure = img.base64.includes(',') ? img.base64.split(',')[1] : img.base64;
+    if (params.imageBase64) {
+      const pure = params.imageBase64.includes(',')
+        ? params.imageBase64.split(',')[1]
+        : params.imageBase64;
       userContent.push({
         type: 'image_url',
-        image_url: { url: `data:${img.mimeType || 'image/png'};base64,${pure}` },
+        image_url: { url: `data:${params.mimeType || 'image/png'};base64,${pure}` },
       });
     }
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -532,10 +574,12 @@ async function callClientAI(params: {
   } else {
     const parts: unknown[] = [{ text: AI_EXTRACTION_PROMPT }];
     if (params.text) parts.push({ text: `\n--- ข้อมูลสินค้า ---\n${params.text}` });
-    for (const img of imageList) {
-      const pure = img.base64.includes(',') ? img.base64.split(',')[1] : img.base64;
+    if (params.imageBase64) {
+      const pure = params.imageBase64.includes(',')
+        ? params.imageBase64.split(',')[1]
+        : params.imageBase64;
       parts.push({
-        inline_data: { mime_type: img.mimeType || 'image/png', data: pure },
+        inline_data: { mime_type: params.mimeType || 'image/png', data: pure },
       });
     }
     const res = await fetch(
@@ -616,12 +660,11 @@ export function clientExtractUrl(rawUrl: string): ExtractionResponse {
     status: 'blocked',
     source: 'url',
     suggestFallback: true,
-    message:
-      platform === 'tiktok'
-        ? 'TikTok Shop ใช้งานผ่านแอปมือถือเป็นหลัก จึงไม่สามารถดึงข้อมูลจากลิงก์โดยตรงได้ — แนะนำให้อัปโหลดรูปแคปหน้าจอจากแอป TikTok (อัปโหลดได้สูงสุด 4 รูปพร้อมกัน) เพื่อให้ AI แกะข้อมูลครบทุกฟิลด์'
-        : `Shopee บล็อกการดึงข้อมูลจากลิงก์โดยตรง${
-            slug.productName ? ' — ระบบแกะชื่อสินค้าจากลิงก์ไว้ให้เบื้องต้นแล้ว' : ''
-          } แนะนำให้ใช้ปุ่มดึง 1 คลิก (Bookmarklet) หรือ Smart Fallback ด้านล่างเพื่อดึงข้อมูลครบทุกฟิลด์`,
+    message: `${
+      platform === 'tiktok' ? 'TikTok Shop' : 'Shopee'
+    } บล็อกการดึงข้อมูลจากลิงก์โดยตรง${
+      slug.productName ? ' — ระบบแกะชื่อสินค้าจากลิงก์ไว้ให้เบื้องต้นแล้ว' : ''
+    } แนะนำให้ใช้ปุ่มดึง 1 คลิก (Bookmarklet) หรือ Smart Fallback ด้านล่างเพื่อดึงข้อมูลครบทุกฟิลด์`,
     data: {
       productName: slug.productName || '',
       platform,
@@ -658,13 +701,11 @@ export async function clientExtractText(params: {
   settings: AppSettings;
 }): Promise<ExtractionResponse> {
   const cleaned = (params.text || '').trim();
-  const cleanTitleHint = String(params.titleHint || '')
-    .replace(/\s*[|\-–]\s*(Shopee Thailand|Shopee|TikTok Shop|TikTok).*$/i, '')
-    .trim();
+  const cleanTitleHint = cleanProductTitle(params.titleHint);
 
   const combined = cleanTitleHint ? `${cleanTitleHint}\n${cleaned}` : cleaned;
   const url = normalizeUrl(params.url || cleaned);
-  const detected =
+  const detected: Platform =
     params.platformHint ||
     (detectPlatform(url, combined) === 'unknown'
       ? 'shopee'
@@ -675,21 +716,35 @@ export async function clientExtractText(params: {
   const { normalPrice, promoPrice } = parsePricesFromText(combined);
   const discountPercent = parseDiscountPercent(combined, normalPrice, promoPrice);
   const promoDetails = parsePromoDetails(combined);
+  const ttVariantSize =
+    detected === 'tiktok'
+      ? parseSizeAndUnit(
+          combined.match(/(?:^|\n)[ \t]*ข้อมูลจำเพาะ[ \t]*[:：][ \t]+([^\n]+)/i)?.[1] || ''
+        )
+      : { sizeText: '', sizeQuantity: null, sizeUnit: '' };
   const titleSize = parseSizeAndUnit(productName);
   const { sizeText, sizeQuantity, sizeUnit } =
-    titleSize.sizeQuantity !== null ? titleSize : parseSizeAndUnit(combined);
+    ttVariantSize.sizeQuantity !== null
+      ? ttVariantSize
+      : titleSize.sizeQuantity !== null
+        ? titleSize
+        : parseSizeAndUnit(combined);
   const rating = parseRating(combined);
   const soldCount = parseThaiSoldCount(combined);
-  const shopName = parseShopName(combined);
+  const shopName = parseShopName(combined, detected);
 
   let specifications = sanitizeSpecifications(params.specificationsHint);
   if (specifications.length === 0 && params.specsTextHint) {
     specifications = parseProductSpecifications(
-      `ข้อมูลจำเพาะของสินค้า\n${params.specsTextHint}`
+      `ข้อมูลจำเพาะของสินค้า\n${params.specsTextHint}`,
+      detected
     );
   }
+  const inlineSpecs = parseProductSpecifications(combined, detected);
   if (specifications.length === 0) {
-    specifications = parseProductSpecifications(combined);
+    specifications = inlineSpecs;
+  } else if (inlineSpecs.length > 0) {
+    specifications = sanitizeSpecifications([...inlineSpecs, ...specifications]);
   }
 
   let description = String(params.descriptionHint || '').trim();
@@ -785,19 +840,12 @@ export async function clientExtractText(params: {
 }
 
 export async function clientExtractImage(params: {
-  imageBase64?: string;
-  mimeType?: string;
-  images?: { base64: string; mimeType: string }[];
+  imageBase64: string;
+  mimeType: string;
   url?: string;
   platformHint?: Platform | null;
   settings: AppSettings;
 }): Promise<ExtractionResponse> {
-  const imageList =
-    Array.isArray(params.images) && params.images.length > 0
-      ? params.images.slice(0, 4)
-      : params.imageBase64
-        ? [{ base64: params.imageBase64, mimeType: params.mimeType || 'image/png' }]
-        : [];
   const url = normalizeUrl(params.url || '');
   const detected =
     params.platformHint ||
@@ -808,7 +856,7 @@ export async function clientExtractImage(params: {
       status: 'needs_ai_key',
       source: 'image',
       message:
-        'ยังไม่ได้ตั้งค่า AI API Key (Gemini ฟรี หรือ OpenAI) สำหรับอ่านรูปแคปหน้าจออัตโนมัติ — คุณสามารถตั้งค่า Gemini API Key ในปุ่ม "ตั้งค่า" ด้านบน หรือกด "เปิดฟอร์มพร้อมดูรูปประกอบ" เพื่อกรอกข้อมูลจากรูปภาพได้ทันที',
+        'ยังไม่ได้ตั้งค่า AI API Key (Gemini หรือ OpenAI) สำหรับอ่านรูปแคปหน้าจออัตโนมัติ — คุณสามารถตั้งค่า Gemini API Key ในปุ่ม "ตั้งค่า" ด้านบน หรือกด "เปิดฟอร์มพร้อมดูรูปประกอบ" เพื่อกรอกข้อมูลจากรูปภาพได้ทันที',
       data: {
         productName: extractSlugInfoFromUrl(url).productName || '',
         platform: detected,
@@ -833,13 +881,14 @@ export async function clientExtractImage(params: {
   try {
     const aiRes = await callClientAI({
       settings: params.settings,
-      text: `${url ? `ลิงก์สินค้าอ้างอิง: ${url}\n` : ''}วิเคราะห์รูปแคปหน้าจอสินค้าทั้งหมด (${imageList.length} รูป) แล้วรวมข้อมูลเป็นสินค้าชิ้นเดียวให้ครบทุกฟิลด์ (ชื่อ ราคาปกติ/โปร ส่วนลด ขนาด ยอดขาย รีวิว ชื่อร้าน ข้อมูลจำเพาะ และรายละเอียดสินค้า)`,
-      images: imageList,
+      text: url ? `ลิงก์สินค้าอ้างอิง: ${url}` : '',
+      imageBase64: params.imageBase64,
+      mimeType: params.mimeType,
     });
     return {
       status: 'success',
       source: 'image-ai',
-      message: `แกะข้อมูลจากรูปภาพ ${imageList.length} รูปด้วย AI (${aiRes?.provider?.toUpperCase()}) เรียบร้อยแล้ว กรุณาตรวจสอบก่อนบันทึก`,
+      message: `แกะข้อมูลจากรูปภาพด้วย AI (${aiRes?.provider?.toUpperCase()}) เรียบร้อยแล้ว กรุณาตรวจสอบก่อนบันทึก`,
       data: {
         ...(aiRes?.data || {}),
         productUrl: url,

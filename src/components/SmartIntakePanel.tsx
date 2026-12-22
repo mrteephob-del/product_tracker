@@ -13,7 +13,6 @@ import {
   ClipboardPaste,
   Settings,
   Bookmark,
-  Plus,
 } from 'lucide-react';
 import type { AppSettings, ExtractionResponse, Platform, ProductDraft } from '../types/product';
 import { detectPlatformFromUrl } from '../utils/format';
@@ -22,17 +21,9 @@ import {
   extractProductByText,
   extractProductByUrl,
 } from '../utils/api';
-import { compressImageToDataUrl } from '../utils/image';
 import { PlatformBadge } from './PlatformBadge';
 
 type IntakeTab = 'url' | 'text' | 'image';
-
-interface UploadedShot {
-  id: string;
-  dataUrl: string;
-  mimeType: string;
-  name: string;
-}
 
 interface SmartIntakePanelProps {
   settings: AppSettings;
@@ -55,8 +46,6 @@ TikTok Shop Mall
 คะแนน 4.8 • ขายแล้ว 1.5หมื่น
 จัดจำหน่ายโดย: SunGlow Beauty Thailand`;
 
-const MAX_SCREENSHOTS = 4;
-
 export function SmartIntakePanel({
   settings,
   serverAiAvailable,
@@ -68,8 +57,9 @@ export function SmartIntakePanel({
   const [urlInput, setUrlInput] = useState('');
   const [rawText, setRawText] = useState('');
   const [manualPlatform, setManualPlatform] = useState<Platform | null>(null);
-  const [screenshots, setScreenshots] = useState<UploadedShot[]>([]);
-  const [useFirstAsCover, setUseFirstAsCover] = useState(true);
+  const [imagePreview, setImagePreview] = useState<string>('');
+  const [imageMime, setImageMime] = useState<string>('image/png');
+  const [imageName, setImageName] = useState<string>('');
   const [isDragging, setIsDragging] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -78,7 +68,6 @@ export function SmartIntakePanel({
     message: string;
     partialDraft?: ProductDraft | null;
     needsAiKey?: boolean;
-    platform?: Platform;
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -87,22 +76,21 @@ export function SmartIntakePanel({
   const effectivePlatform = detectedFromUrl || manualPlatform;
   const hasAiConfigured = Boolean(settings.aiApiKey.trim()) || serverAiAvailable;
 
-  // Allow Ctrl/Cmd+V image paste when on screenshot tab (supports pasting multiple screenshots sequentially!)
+  // Allow Ctrl/Cmd+V image paste when on screenshot tab
   useEffect(() => {
     if (activeTab !== 'image') return;
     const handlePaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
       if (!items) return;
-      const files: File[] = [];
       for (const item of items) {
         if (item.type.startsWith('image/')) {
           const file = item.getAsFile();
-          if (file) files.push(file);
+          if (file) {
+            handleImageFile(file);
+            e.preventDefault();
+          }
+          break;
         }
-      }
-      if (files.length > 0) {
-        handleImageFiles(files);
-        e.preventDefault();
       }
     };
     window.addEventListener('paste', handlePaste);
@@ -112,11 +100,9 @@ export function SmartIntakePanel({
   function buildDraftFromResponse(
     res: ExtractionResponse,
     fallbackSource: ProductDraft['source'],
-    screenshotDataUrl?: string,
-    coverThumbnailUrl?: string
+    screenshotDataUrl?: string
   ): ProductDraft {
     const d = res.data || {};
-    const finalImageUrl = d.imageUrl || coverThumbnailUrl || '';
     return {
       productName: d.productName || '',
       platform: (d.platform as Platform) || effectivePlatform || 'shopee',
@@ -137,13 +123,8 @@ export function SmartIntakePanel({
       category: d.category || '',
       tags: Array.isArray(d.tags) ? d.tags : [],
       notes: d.notes || '',
-      imageUrl: finalImageUrl,
-      images:
-        Array.isArray(d.images) && d.images.length > 0
-          ? d.images
-          : finalImageUrl
-            ? [finalImageUrl]
-            : [],
+      imageUrl: d.imageUrl || '',
+      images: Array.isArray(d.images) ? d.images : d.imageUrl ? [d.imageUrl] : [],
       screenshotPreview: screenshotDataUrl,
       source: (res.source as ProductDraft['source']) || fallbackSource,
     };
@@ -161,12 +142,10 @@ export function SmartIntakePanel({
         onExtracted(buildDraftFromResponse(res, 'url'), res.message);
         setUrlInput('');
       } else if (res.status === 'blocked' || res.status === 'partial') {
-        const draft = buildDraftFromResponse(res, 'url');
         setFeedback({
           type: 'warning',
           message: res.message,
-          partialDraft: draft,
-          platform: draft.platform,
+          partialDraft: buildDraftFromResponse(res, 'url'),
         });
       } else {
         setFeedback({
@@ -221,105 +200,62 @@ export function SmartIntakePanel({
     }
   }
 
-  function handleImageFiles(fileList: FileList | File[]) {
-    const incoming = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
-    if (incoming.length === 0) {
+  function handleImageFile(file: File) {
+    if (!file.type.startsWith('image/')) {
       setFeedback({
         type: 'error',
         message: 'กรุณาเลือกไฟล์รูปภาพ (PNG, JPG, WEBP)',
       });
       return;
     }
-
-    for (const file of incoming) {
-      if (file.size > 10 * 1024 * 1024) {
-        setFeedback({
-          type: 'error',
-          message: `ไฟล์ ${file.name} ใหญ่เกิน 10MB กรุณาย่อขนาดก่อนอัปโหลด`,
-        });
-        continue;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = String(reader.result || '');
-        if (!dataUrl) return;
-        setScreenshots((prev) => {
-          if (prev.length >= MAX_SCREENSHOTS) return prev;
-          return [
-            ...prev,
-            {
-              id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              dataUrl,
-              mimeType: file.type || 'image/png',
-              name: file.name || 'รูปแคปหน้าจอ',
-            },
-          ];
-        });
-        setFeedback(null);
-      };
-      reader.readAsDataURL(file);
+    if (file.size > 10 * 1024 * 1024) {
+      setFeedback({
+        type: 'error',
+        message: 'ไฟล์รูปภาพใหญ่เกิน 10MB กรุณาย่อขนาดก่อนอัปโหลด',
+      });
+      return;
     }
-  }
-
-  function removeScreenshot(id: string) {
-    setScreenshots((prev) => prev.filter((s) => s.id !== id));
-  }
-
-  async function buildCoverThumbIfEnabled(): Promise<string> {
-    if (!useFirstAsCover || screenshots.length === 0) return '';
-    try {
-      return await compressImageToDataUrl(screenshots[0].dataUrl, 420, 0.75);
-    } catch {
-      return '';
-    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setImagePreview(String(reader.result || ''));
+      setImageMime(file.type || 'image/png');
+      setImageName(file.name);
+      setFeedback(null);
+    };
+    reader.readAsDataURL(file);
   }
 
   async function handleExtractImage() {
-    if (screenshots.length === 0) return;
+    if (!imagePreview) return;
     setIsLoading(true);
     setFeedback(null);
 
     try {
-      const coverThumb = await buildCoverThumbIfEnabled();
       const res = await extractProductByImage({
-        images: screenshots.map((s) => ({
-          base64: s.dataUrl,
-          mimeType: s.mimeType,
-        })),
+        imageBase64: imagePreview,
+        mimeType: imageMime,
         url: urlInput.trim(),
         platformHint: effectivePlatform,
         settings,
       });
 
       if (res.status === 'success' && res.data) {
-        onExtracted(
-          buildDraftFromResponse(res, 'image-ai', screenshots[0].dataUrl, coverThumb),
-          res.message
-        );
-        setScreenshots([]);
+        onExtracted(buildDraftFromResponse(res, 'image-ai', imagePreview), res.message);
+        setImagePreview('');
+        setImageName('');
         setUrlInput('');
       } else if (res.status === 'needs_ai_key') {
         setFeedback({
           type: 'warning',
           message: res.message,
           needsAiKey: true,
-          partialDraft: buildDraftFromResponse(
-            res,
-            'image-manual',
-            screenshots[0].dataUrl,
-            coverThumb
-          ),
+          partialDraft: buildDraftFromResponse(res, 'image-manual', imagePreview),
         });
       } else {
         setFeedback({
           type: 'warning',
           message: res.message || 'ไม่สามารถอ่านรูปภาพด้วย AI ได้',
-          partialDraft: buildDraftFromResponse(
-            res,
-            'image-manual',
-            screenshots[0].dataUrl,
-            coverThumb
-          ),
+          partialDraft: buildDraftFromResponse(res, 'image-manual', imagePreview),
         });
       }
     } catch {
@@ -331,41 +267,6 @@ export function SmartIntakePanel({
       setIsLoading(false);
     }
   }
-
-  async function handleOpenManualWithScreenshots() {
-    const coverThumb = await buildCoverThumbIfEnabled();
-    onExtracted(
-      {
-        productName: '',
-        platform: effectivePlatform || 'tiktok',
-        productUrl: urlInput.trim(),
-        normalPrice: null,
-        promoPrice: null,
-        discountPercent: 0,
-        promoDetails: '',
-        sizeText: '',
-        sizeQuantity: null,
-        sizeUnit: '',
-        pricePerUnit: null,
-        rating: null,
-        soldCount: null,
-        shopName: '',
-        specifications: [],
-        description: '',
-        category: '',
-        tags: [],
-        notes: '',
-        imageUrl: coverThumb,
-        images: coverThumb ? [coverThumb] : [],
-        screenshotPreview: screenshots[0]?.dataUrl,
-        source: 'image-manual',
-      },
-      'แนบรูปแคปหน้าจอไว้ด้านข้างฟอร์มแล้ว สามารถดูประกอบและกรอกข้อมูลได้เลย'
-    );
-  }
-
-  const isTikTokFeedback =
-    feedback?.platform === 'tiktok' || effectivePlatform === 'tiktok';
 
   return (
     <section className="bg-white rounded-3xl border border-[#E8E1D6] shadow-[0_2px_12px_rgba(31,29,26,0.03)] p-5 sm:p-7">
@@ -382,7 +283,7 @@ export function SmartIntakePanel({
             </span>
           </div>
           <p className="text-xs sm:text-sm text-[#787066] mt-0.5">
-            Shopee แนะนำปุ่มดึง 1 คลิก • TikTok Shop แนะนำอัปโหลดแคปหน้าจอจากแอปมือถือ (รองรับหลายรูป)
+            วางลิงก์ Shopee / TikTok Shop หรือใช้ Smart Fallback หากหน้าเว็บบล็อกการดึงข้อมูลโดยตรง
           </p>
         </div>
 
@@ -449,9 +350,10 @@ export function SmartIntakePanel({
                   setUrlInput(e.target.value);
                   if (feedback) setFeedback(null);
                 }}
-                placeholder="วางลิงก์สินค้า Shopee (shopee.co.th / shp.ee) หรือ TikTok Shop (vt.tiktok.com)..."
+                placeholder="วางลิงก์สินค้า Shopee (shopee.co.th / shp.ee) หรือ TikTok Shop (shop.tiktok.com / vt.tiktok.com)..."
                 className="w-full pl-11 pr-32 py-3.5 rounded-2xl bg-[#FCFBF8] border border-[#E3DCD0] text-sm text-[#1F1D1A] placeholder:text-[#A59D92] focus:outline-none focus:border-[#B85D3B] focus:bg-white focus:ring-4 focus:ring-[#B85D3B]/10 transition-all"
               />
+              {/* Auto-detected platform badge inside input */}
               <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
                 {detectedFromUrl ? (
                   <PlatformBadge platform={detectedFromUrl} size="sm" />
@@ -484,26 +386,19 @@ export function SmartIntakePanel({
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8A8277] px-1">
             <span>
-              Shopee (เว็บ):{' '}
-              <button
-                type="button"
-                onClick={onOpenBookmarklet}
-                className="text-[#B85D3B] hover:underline font-medium"
-              >
-                ใช้ปุ่มดึง 1 คลิก
-              </button>{' '}
-              • TikTok Shop (แอปมือถือ):{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setManualPlatform('tiktok');
-                  setActiveTab('image');
-                }}
-                className="text-[#B85D3B] hover:underline font-medium"
-              >
-                อัปโหลดแคปหน้าจอ + AI
-              </button>
+              รองรับลิงก์เต็มและลิงก์ย่อ เช่น <code className="text-[#5C554C]">shopee.co.th</code>,{' '}
+              <code className="text-[#5C554C]">shp.ee</code>,{' '}
+              <code className="text-[#5C554C]">shop.tiktok.com</code>,{' '}
+              <code className="text-[#5C554C]">vt.tiktok.com</code>
             </span>
+            <button
+              type="button"
+              onClick={onOpenBookmarklet}
+              className="inline-flex items-center gap-1 text-[#B85D3B] hover:underline font-medium"
+            >
+              <Bookmark className="w-3.5 h-3.5" />
+              ติด Login Wall? ใช้ปุ่มดึง 1 คลิก (Bookmarklet) →
+            </button>
           </div>
         </form>
       )}
@@ -520,7 +415,7 @@ export function SmartIntakePanel({
                 type="text"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="https://shopee.co.th/... หรือ https://vt.tiktok.com/..."
+                placeholder="https://shopee.co.th/... หรือ https://shop.tiktok.com/..."
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#FCFBF8] border border-[#E3DCD0] text-sm text-[#1F1D1A] placeholder:text-[#A59D92] focus:outline-none focus:border-[#B85D3B] focus:bg-white transition-all"
               />
             </div>
@@ -633,19 +528,19 @@ export function SmartIntakePanel({
         </form>
       )}
 
-      {/* TAB 3: MULTI-SCREENSHOT UPLOAD (IDEAL FOR TIKTOK SHOP MOBILE APP) */}
+      {/* TAB 3: SCREENSHOT UPLOAD SMART FALLBACK */}
       {activeTab === 'image' && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             <div className="md:col-span-8">
               <label className="block text-xs font-medium text-[#5E574E] mb-1.5">
-                ลิงก์สินค้าอ้างอิง (วางลิงก์แชร์จาก TikTok / Shopee ได้)
+                ลิงก์สินค้าอ้างอิง (ไม่บังคับ)
               </label>
               <input
                 type="text"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="https://vt.tiktok.com/... หรือ https://shopee.co.th/..."
+                placeholder="https://shopee.co.th/... หรือ https://shop.tiktok.com/..."
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#FCFBF8] border border-[#E3DCD0] text-sm text-[#1F1D1A] placeholder:text-[#A59D92] focus:outline-none focus:border-[#B85D3B] focus:bg-white transition-all"
               />
             </div>
@@ -684,17 +579,14 @@ export function SmartIntakePanel({
             ref={fileInputRef}
             type="file"
             accept="image/*"
-            multiple
             className="hidden"
             onChange={(e) => {
-              if (e.target.files?.length) {
-                handleImageFiles(e.target.files);
-                e.target.value = '';
-              }
+              const f = e.target.files?.[0];
+              if (f) handleImageFile(f);
             }}
           />
 
-          {screenshots.length === 0 ? (
+          {!imagePreview ? (
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -704,12 +596,11 @@ export function SmartIntakePanel({
               onDrop={(e) => {
                 e.preventDefault();
                 setIsDragging(false);
-                if (e.dataTransfer.files?.length) {
-                  handleImageFiles(e.dataTransfer.files);
-                }
+                const f = e.dataTransfer.files?.[0];
+                if (f) handleImageFile(f);
               }}
               onClick={() => fileInputRef.current?.click()}
-              className={`border-2 border-dashed rounded-2xl p-7 text-center cursor-pointer transition-all ${
+              className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
                 isDragging
                   ? 'border-[#B85D3B] bg-[#FDF6F2]'
                   : 'border-[#DDD5C7] bg-[#FCFBF8] hover:border-[#C5B9A7] hover:bg-[#F8F5EF]'
@@ -719,69 +610,44 @@ export function SmartIntakePanel({
                 <Upload className="w-5 h-5" />
               </div>
               <p className="text-sm font-medium text-[#1F1D1A]">
-                อัปโหลดแคปหน้าจอจาก TikTok Shop / Shopee (เลือกได้สูงสุด {MAX_SCREENSHOTS} รูปพร้อมกัน)
+                คลิกเพื่ออัปโหลดรูปแคปหน้าจอสินค้า หรือลากไฟล์มาวางที่นี่
               </p>
               <p className="text-xs text-[#8A8277] mt-1">
-                เช่น รูปที่ 1 หน้าราคา/ยอดขาย + รูปที่ 2 หน้ารายละเอียด/สเปก — AI จะอ่านรวมกันเป็นรายการเดียว
-              </p>
-              <p className="text-[11px] text-[#9C9488] mt-1.5">
-                รองรับ PNG, JPG, WEBP หรือกด{' '}
-                <kbd className="px-1.5 py-0.5 rounded bg-[#EFEAE1] text-[#423E38] font-mono text-[11px]">
-                  Ctrl/Cmd + V
-                </kbd>{' '}
-                วางรูปจาก Clipboard ได้ทันที
+                รองรับ PNG, JPG, WEBP หรือกด <kbd className="px-1.5 py-0.5 rounded bg-[#EFEAE1] text-[#423E38] font-mono text-[11px]">Ctrl/Cmd + V</kbd> เพื่อวางรูปภาพจาก Clipboard ได้ทันที
               </p>
             </div>
           ) : (
-            <div className="p-4 rounded-2xl bg-[#FCFBF8] border border-[#E5DED2] space-y-4">
-              {/* Thumbnails Grid */}
-              <div className="flex flex-wrap items-center gap-3">
-                {screenshots.map((shot, idx) => (
-                  <div key={shot.id} className="relative group">
-                    <img
-                      src={shot.dataUrl}
-                      alt={`Screenshot ${idx + 1}`}
-                      className="w-24 h-28 object-cover rounded-xl border border-[#E5DED2] bg-white"
-                    />
-                    <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-[#1F1D1A]/75 text-white text-[10px] font-medium">
-                      รูปที่ {idx + 1}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeScreenshot(shot.id)}
-                      className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-[#26221E] text-white flex items-center justify-center hover:bg-[#B85D3B] transition-colors"
-                      title="ลบรูปนี้"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-
-                {screenshots.length < MAX_SCREENSHOTS && (
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-24 h-28 rounded-xl border-2 border-dashed border-[#DDD5C7] bg-white hover:border-[#B85D3B] hover:bg-[#FDF8F4] text-[#7D756B] hover:text-[#B85D3B] flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors"
-                  >
-                    <Plus className="w-5 h-5" />
-                    <span>เพิ่มรูป</span>
-                    <span className="text-[10px] text-[#9C9488]">
-                      ({screenshots.length}/{MAX_SCREENSHOTS})
-                    </span>
-                  </button>
-                )}
+            <div className="flex flex-col sm:flex-row items-start gap-4 p-4 rounded-2xl bg-[#FCFBF8] border border-[#E5DED2]">
+              <div className="relative shrink-0">
+                <img
+                  src={imagePreview}
+                  alt="Product screenshot preview"
+                  className="w-32 h-32 object-cover rounded-xl border border-[#E5DED2] bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImagePreview('');
+                    setImageName('');
+                    setFeedback(null);
+                  }}
+                  className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-[#26221E] text-white flex items-center justify-center hover:bg-[#B85D3B] transition-colors"
+                  title="ลบรูปภาพ"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#EFEAE1]">
-                <label className="inline-flex items-center gap-2 text-xs text-[#5E574E] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={useFirstAsCover}
-                    onChange={(e) => setUseFirstAsCover(e.target.checked)}
-                    className="w-4 h-4 rounded accent-[#26221E]"
-                  />
-                  <span>ใช้รูปที่ 1 เป็นภาพปกในตาราง (ย่อขนาดอัตโนมัติ)</span>
-                </label>
+              <div className="flex-1 min-w-0 space-y-2.5">
+                <div>
+                  <div className="text-sm font-medium text-[#1F1D1A] truncate">
+                    {imageName || 'รูปภาพจาก Clipboard'}
+                  </div>
+                  <div className="text-xs text-[#7D756B] mt-0.5">
+                    {hasAiConfigured
+                      ? `พร้อมส่งให้ AI Vision (${settings.aiProvider.toUpperCase()}) แกะชื่อ ราคา ส่วนลด ขนาด และยอดขายอัตโนมัติ`
+                      : 'ยังไม่ได้ใส่ AI API Key — สามารถตั้งค่า Gemini Key หรือเปิดฟอร์มกรอกควบคู่กับรูปภาพนี้ได้ทันที'}
+                  </div>
+                </div>
 
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -793,21 +659,46 @@ export function SmartIntakePanel({
                     {isLoading ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>กำลังวิเคราะห์ {screenshots.length} รูป...</span>
+                        <span>กำลังวิเคราะห์รูปภาพ...</span>
                       </>
                     ) : (
                       <>
                         <Sparkles className="w-4 h-4" />
-                        <span>
-                          ให้ AI แกะข้อมูล ({screenshots.length} รูป)
-                        </span>
+                        <span>ให้ AI แกะข้อมูลจากรูปภาพ</span>
                       </>
                     )}
                   </button>
 
                   <button
                     type="button"
-                    onClick={handleOpenManualWithScreenshots}
+                    onClick={() =>
+                      onExtracted(
+                        {
+                          productName: '',
+                          platform: effectivePlatform || 'shopee',
+                          productUrl: urlInput.trim(),
+                          normalPrice: null,
+                          promoPrice: null,
+                          discountPercent: 0,
+                          promoDetails: '',
+                          sizeText: '',
+                          sizeQuantity: null,
+                          sizeUnit: '',
+                          pricePerUnit: null,
+                          rating: null,
+                          soldCount: null,
+                          shopName: '',
+                          specifications: [],
+                          description: '',
+                          category: '',
+                          tags: [],
+                          notes: '',
+                          screenshotPreview: imagePreview,
+                          source: 'image-manual',
+                        },
+                        'แนบรูปแคปหน้าจอไว้ด้านข้างฟอร์มแล้ว สามารถดูประกอบและกรอกข้อมูลได้เลย'
+                      )
+                    }
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-white text-[#423E38] border border-[#E2DAD0] hover:bg-[#F5F1EA] transition-all"
                   >
                     <span>เปิดฟอร์มพร้อมดูรูปประกอบ</span>
@@ -815,22 +706,6 @@ export function SmartIntakePanel({
                   </button>
                 </div>
               </div>
-
-              {!hasAiConfigured && (
-                <div className="text-xs text-[#7D5636] bg-[#FAF3EB] border border-[#EFE0CE] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    ยังไม่ได้ใส่ Gemini API Key (ฟรี) สำหรับอ่านรูปอัตโนมัติ
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onOpenSettings('ai')}
-                    className="inline-flex items-center gap-1 font-semibold text-[#B85D3B] hover:underline"
-                  >
-                    <Settings className="w-3.5 h-3.5" />
-                    ตั้งค่า Gemini Key เลย →
-                  </button>
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -851,36 +726,7 @@ export function SmartIntakePanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pl-6">
-            {activeTab === 'url' && isTikTokFeedback && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setManualPlatform('tiktok');
-                    setActiveTab('image');
-                    setFeedback(null);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[#B85D3B] text-white hover:bg-[#9F4C2D] transition-colors"
-                >
-                  <ImageIcon className="w-3.5 h-3.5" />
-                  อัปโหลดแคปหน้าจอ + AI (แนะนำสำหรับ TikTok Shop)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setManualPlatform('tiktok');
-                    setActiveTab('text');
-                    setFeedback(null);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#26221E] text-white hover:bg-[#3A342E] transition-colors"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  วางข้อความดิบ
-                </button>
-              </>
-            )}
-
-            {activeTab === 'url' && !isTikTokFeedback && (
+            {activeTab === 'url' && (
               <>
                 <button
                   type="button"
@@ -888,7 +734,7 @@ export function SmartIntakePanel({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#B85D3B] text-white hover:bg-[#9F4C2D] transition-colors"
                 >
                   <Bookmark className="w-3.5 h-3.5" />
-                  ติดตั้งปุ่มดึง 1 คลิก (แนะนำสำหรับ Shopee)
+                  ติดตั้งปุ่มดึง 1 คลิก (แนะนำ — ไม่โดนบล็อก)
                 </button>
                 <button
                   type="button"
@@ -922,7 +768,7 @@ export function SmartIntakePanel({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#26221E] text-white hover:bg-[#3A342E] transition-colors"
               >
                 <Settings className="w-3.5 h-3.5" />
-                ตั้งค่า Gemini API Key (ฟรี)
+                ตั้งค่า Gemini / OpenAI API Key
               </button>
             )}
 
@@ -938,7 +784,7 @@ export function SmartIntakePanel({
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#423E38] border border-[#E2D6C3] hover:bg-[#F8F4EC] transition-colors"
               >
-                <span>กรอกข้อมูลเองในฟอร์ม</span>
+                <span>แก้ไขข้อมูลที่ได้ในฟอร์ม</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
