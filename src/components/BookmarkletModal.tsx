@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import {
   X,
-  Bookmark,
   Copy,
   Check,
   GripHorizontal,
@@ -9,6 +8,7 @@ import {
   ExternalLink,
   Play,
 } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import {
   buildBookmarkletCode,
   type BookmarkletClipPayload,
@@ -106,10 +106,8 @@ Uji Tea House Official Store
       >
         {/* Header */}
         <div className="px-5 sm:px-6 py-4 bg-white border-b border-[#EAE3D7] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#FAF3EB] text-[#B85D3B] border border-[#F0DEC9] flex items-center justify-center">
-              <Bookmark className="w-4 h-4" />
-            </div>
+          <div className="flex items-center gap-3">
+            <BrandLogo size="md" />
             <div>
               <h3 className="text-base sm:text-lg font-semibold text-[#1F1D1A]">
                 ปุ่มดึงข้อมูล 1 คลิก (Bookmarklet)

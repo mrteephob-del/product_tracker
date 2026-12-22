@@ -13,6 +13,7 @@ import {
   Bookmark,
 } from 'lucide-react';
 import type { AppSettings } from '../types/product';
+import { BrandLogo } from './BrandLogo';
 
 interface HeaderProps {
   productCount: number;
@@ -60,17 +61,11 @@ export function Header({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         {/* Brand */}
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#26221E] text-[#FAF8F4] flex items-center justify-center shadow-xs shrink-0">
-            <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.9">
-              <circle cx="11" cy="11" r="6.5" />
-              <path d="M16 16l4.5 4.5" strokeLinecap="round" />
-              <path d="M8.5 11.5l1.8 1.8 3.5-4" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
+          <BrandLogo size="md" />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-[15px] sm:text-base font-semibold tracking-tight text-[#1F1D1A] truncate">
-                PriceLens
+              <h1 className="text-[16px] sm:text-[17px] font-bold tracking-tight text-[#1F1D1A] truncate">
+                Price<span className="text-[#B85D3B]">Lens</span>
               </h1>
               <span className="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full bg-[#F1ECE3] text-[#6B6359]">
                 Competitor Tracker

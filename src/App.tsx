@@ -30,6 +30,7 @@ import { ProductFormModal } from './components/ProductFormModal';
 import { CompareModal } from './components/CompareModal';
 import { SettingsModal } from './components/SettingsModal';
 import { BookmarkletModal } from './components/BookmarkletModal';
+import { BrandLogo } from './components/BrandLogo';
 
 interface ToastState {
   id: number;
@@ -403,8 +404,11 @@ export default function App() {
       </main>
 
       <footer className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 border-t border-[#ECE5D9] text-xs text-[#8C8479] flex flex-col sm:flex-row items-center justify-between gap-2">
-        <span>
-          PriceLens — Competitor Product Tracker • บันทึกข้อมูลอัตโนมัติในเบราว์เซอร์ (LocalStorage)
+        <span className="inline-flex items-center gap-2">
+          <BrandLogo size="sm" />
+          <span>
+            <strong className="font-semibold text-[#423E38]">PriceLens</strong> — Competitor Product Tracker • บันทึกข้อมูลอัตโนมัติในเบราว์เซอร์ (LocalStorage)
+          </span>
         </span>
         <span>รองรับ Shopee, TikTok Shop, Export Excel/CSV และ Google Sheets Webhook</span>
       </footer>
