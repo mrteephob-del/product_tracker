@@ -13,6 +13,8 @@ import {
   ClipboardPaste,
   Settings,
   Bookmark,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import type { AppSettings, ExtractionResponse, Platform, ProductDraft } from '../types/product';
 import { detectPlatformFromUrl } from '../utils/format';
@@ -28,6 +30,7 @@ type IntakeTab = 'url' | 'text' | 'image';
 interface SmartIntakePanelProps {
   settings: AppSettings;
   serverAiAvailable: boolean;
+  productCount?: number;
   onExtracted: (draft: ProductDraft, bannerMessage: string) => void;
   onOpenSettings: (tab?: 'sheets' | 'ai' | 'data') => void;
   onOpenBookmarklet: () => void;
@@ -49,11 +52,13 @@ TikTok Shop Mall
 export function SmartIntakePanel({
   settings,
   serverAiAvailable,
+  productCount = 0,
   onExtracted,
   onOpenSettings,
   onOpenBookmarklet,
 }: SmartIntakePanelProps) {
   const [activeTab, setActiveTab] = useState<IntakeTab>('url');
+  const [collapsed, setCollapsed] = useState(false);
   const [urlInput, setUrlInput] = useState('');
   const [rawText, setRawText] = useState('');
   const [manualPlatform, setManualPlatform] = useState<Platform | null>(null);
@@ -269,81 +274,126 @@ export function SmartIntakePanel({
   }
 
   return (
-    <section className="surface-card rounded-3xl p-5 sm:p-7">
+    <section
+      aria-label="เพิ่มข้อมูลสินค้าคู่แข่ง"
+      className="surface-card rounded-3xl p-5 sm:p-6 transition-all"
+    >
       {/* Header row + Segmented Control */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-base sm:text-[18px] font-semibold text-[#1C1917] tracking-tight">
-              เพิ่มข้อมูลสินค้าคู่แข่ง
-            </h2>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#FBF2EA] text-[#B85D3B] border border-[#F0DEC9]">
-              <Sparkles className="w-3 h-3" />
-              Smart Extract
-            </span>
+      <div
+        className={`flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+          collapsed ? '' : 'mb-5'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base sm:text-[18px] font-semibold text-[#1C1917] tracking-tight">
+                เพิ่มข้อมูลสินค้าคู่แข่ง
+              </h2>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#FBF2EA] text-[#9A4728] border border-[#F0DEC9]">
+                <Sparkles className="w-3 h-3" aria-hidden="true" />
+                Smart Extract
+              </span>
+            </div>
+            {!collapsed && (
+              <p className="text-xs sm:text-[13px] text-[#665E55] mt-1 leading-relaxed">
+                วางลิงก์สินค้า ก๊อปปี้ข้อความ หรืออัปโหลดแคปหน้าจอ — ระบบคัดแยกข้อมูลและคำนวณราคาต่อหน่วยให้ทันที
+              </p>
+            )}
           </div>
-          <p className="text-xs sm:text-[13px] text-[#78716C] mt-1">
-            วางลิงก์สินค้า ก๊อปปี้ข้อความ หรืออัปโหลดแคปหน้าจอ — ระบบคัดแยกข้อมูลและคำนวณราคาต่อหน่วยให้ทันที
-          </p>
         </div>
 
-        {/* Segmented tabs */}
-        <div className="inline-flex p-1 rounded-2xl bg-[#F3EFE8] border border-[#EAE3D7] self-start md:self-auto">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('url');
-              setFeedback(null);
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-[13px] font-medium transition-all ${
-              activeTab === 'url'
-                ? 'bg-white text-[#1C1917] shadow-xs'
-                : 'text-[#78716C] hover:text-[#1C1917]'
-            }`}
-          >
-            <Link2 className="w-3.5 h-3.5" />
-            <span>ลิงก์สินค้า</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('text');
-              setFeedback(null);
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-[13px] font-medium transition-all ${
-              activeTab === 'text'
-                ? 'bg-white text-[#1C1917] shadow-xs'
-                : 'text-[#78716C] hover:text-[#1C1917]'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>วางข้อความดิบ</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('image');
-              setFeedback(null);
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-[13px] font-medium transition-all ${
-              activeTab === 'image'
-                ? 'bg-white text-[#1C1917] shadow-xs'
-                : 'text-[#78716C] hover:text-[#1C1917]'
-            }`}
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>แคปหน้าจอ</span>
-          </button>
+        <div className="flex items-center gap-2 self-start md:self-auto flex-wrap">
+          {!collapsed && (
+            <div
+              role="tablist"
+              aria-label="วิธีนำเข้าข้อมูลสินค้า"
+              className="inline-flex p-1 rounded-2xl bg-[#F3EFE8] border border-[#EAE3D7]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'url'}
+                onClick={() => {
+                  setActiveTab('url');
+                  setFeedback(null);
+                }}
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 sm:px-3.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-medium transition-colors ${
+                  activeTab === 'url'
+                    ? 'bg-white text-[#1C1917] shadow-xs'
+                    : 'text-[#665E55] hover:text-[#1C1917]'
+                }`}
+              >
+                <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>ลิงก์สินค้า</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'text'}
+                onClick={() => {
+                  setActiveTab('text');
+                  setFeedback(null);
+                }}
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 sm:px-3.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-medium transition-colors ${
+                  activeTab === 'text'
+                    ? 'bg-white text-[#1C1917] shadow-xs'
+                    : 'text-[#665E55] hover:text-[#1C1917]'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>วางข้อความดิบ</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'image'}
+                onClick={() => {
+                  setActiveTab('image');
+                  setFeedback(null);
+                }}
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 sm:px-3.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-medium transition-colors ${
+                  activeTab === 'image'
+                    ? 'bg-white text-[#1C1917] shadow-xs'
+                    : 'text-[#665E55] hover:text-[#1C1917]'
+                }`}
+              >
+                <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>แคปหน้าจอ</span>
+              </button>
+            </div>
+          )}
+
+          {productCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setCollapsed((c) => !c)}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? 'แสดงแผงเพิ่มข้อมูลสินค้า' : 'ย่อแผงเพิ่มข้อมูลสินค้า'}
+              className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium text-[#665E55] bg-[#FAF8F4] border border-[#EAE3D7] hover:bg-[#F3EFE8] hover:text-[#1C1917] transition-colors"
+            >
+              <span>{collapsed ? 'ขยายแผง' : 'ย่อแผง'}</span>
+              {collapsed ? (
+                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </button>
+          )}
         </div>
       </div>
 
       {/* TAB 1: URL INPUT (Unified Command Bar) */}
-      {activeTab === 'url' && (
+      {!collapsed && activeTab === 'url' && (
         <form onSubmit={handleExtractUrl} className="space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 p-1.5 rounded-2xl bg-[#FAF8F4] border border-[#E5DDD0] focus-within:bg-white focus-within:border-[#B85D3B] focus-within:ring-4 focus-within:ring-[#B85D3B]/10 transition-all">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 p-1.5 rounded-2xl bg-[#FAF8F4] border border-[#E5DDD0] focus-within:bg-white focus-within:border-[#B85D3B] focus-within:ring-4 focus-within:ring-[#B85D3B]/10 transition-colors">
             <div className="relative flex-1 flex items-center">
-              <Link2 className="w-4 h-4 text-[#A8A29E] absolute left-3.5 pointer-events-none" />
+              <Link2 className="w-4 h-4 text-[#665E55] absolute left-3.5 pointer-events-none" aria-hidden="true" />
+              <label htmlFor="smart-url-input" className="sr-only">
+                ลิงก์สินค้า Shopee หรือ TikTok Shop
+              </label>
               <input
+                id="smart-url-input"
                 type="text"
                 value={urlInput}
                 onChange={(e) => {
@@ -351,14 +401,14 @@ export function SmartIntakePanel({
                   if (feedback) setFeedback(null);
                 }}
                 placeholder="วางลิงก์สินค้า Shopee หรือ TikTok Shop..."
-                className="w-full pl-10 pr-28 py-2.5 bg-transparent text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:outline-none"
+                className="w-full min-h-[42px] pl-10 pr-28 py-2.5 bg-transparent text-sm text-[#1C1917] placeholder:text-[#78716C] focus:outline-none"
               />
               {/* Auto-detected platform badge inside input */}
               <div className="absolute right-2 flex items-center gap-1.5">
                 {detectedFromUrl ? (
                   <PlatformBadge platform={detectedFromUrl} size="sm" />
                 ) : urlInput.trim() ? (
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#F1ECE3] text-[#78716C]">
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#F1ECE3] text-[#665E55]">
                     ตรวจจับอัตโนมัติ
                   </span>
                 ) : null}
@@ -368,35 +418,35 @@ export function SmartIntakePanel({
             <button
               type="submit"
               disabled={isLoading || !urlInput.trim()}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium bg-[#221F1C] text-[#FAF8F4] hover:bg-[#35302B] active:scale-[0.985] disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-xs shrink-0"
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2.5 rounded-xl text-sm font-medium bg-[#221F1C] text-[#FAF8F4] hover:bg-[#35302B] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-xs shrink-0"
             >
               {isLoading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                   <span>กำลังดึงข้อมูล...</span>
                 </>
               ) : (
                 <>
-                  <Wand2 className="w-4 h-4" />
+                  <Wand2 className="w-4 h-4" aria-hidden="true" />
                   <span>ดึงข้อมูลสินค้า</span>
                 </>
               )}
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8C8479] px-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#665E55] px-1">
             <span className="flex items-center gap-1.5 flex-wrap">
               <span>รองรับ</span>
-              <code className="px-1.5 py-0.5 rounded-md bg-[#F4F0E9] text-[#57534E] text-[11px]">shopee.co.th</code>
-              <code className="px-1.5 py-0.5 rounded-md bg-[#F4F0E9] text-[#57534E] text-[11px]">shop.tiktok.com</code>
-              <code className="px-1.5 py-0.5 rounded-md bg-[#F4F0E9] text-[#57534E] text-[11px]">vt.tiktok.com</code>
+              <code className="px-1.5 py-0.5 rounded-md bg-[#F4F0E9] text-[#44403C] text-[11px]">shopee.co.th</code>
+              <code className="px-1.5 py-0.5 rounded-md bg-[#F4F0E9] text-[#44403C] text-[11px]">shop.tiktok.com</code>
+              <code className="px-1.5 py-0.5 rounded-md bg-[#F4F0E9] text-[#44403C] text-[11px]">vt.tiktok.com</code>
             </span>
             <button
               type="button"
               onClick={onOpenBookmarklet}
-              className="inline-flex items-center gap-1.5 text-[#B85D3B] hover:text-[#9E4B2D] font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 text-[#9A4728] hover:text-[#7E371C] font-medium transition-colors"
             >
-              <Bookmark className="w-3.5 h-3.5" />
+              <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
               <span>แนะนำ: ใช้ปุ่มดึง 1 คลิกจากหน้าสินค้าโดยตรง →</span>
             </button>
           </div>
@@ -404,7 +454,7 @@ export function SmartIntakePanel({
       )}
 
       {/* TAB 2: RAW TEXT SMART FALLBACK */}
-      {activeTab === 'text' && (
+      {!collapsed && activeTab === 'text' && (
         <form onSubmit={handleExtractText} className="space-y-3.5">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             <div className="md:col-span-8">
@@ -529,7 +579,7 @@ export function SmartIntakePanel({
       )}
 
       {/* TAB 3: SCREENSHOT UPLOAD SMART FALLBACK */}
-      {activeTab === 'image' && (
+      {!collapsed && activeTab === 'image' && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             <div className="md:col-span-8">
@@ -712,7 +762,7 @@ export function SmartIntakePanel({
       )}
 
       {/* SMART FALLBACK / STATUS FEEDBACK BANNER */}
-      {feedback && (
+      {!collapsed && feedback && (
         <div
           className={`mt-4 p-4 rounded-2xl border text-sm flex flex-col gap-3 ${
             feedback.type === 'error'

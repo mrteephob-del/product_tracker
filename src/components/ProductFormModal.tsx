@@ -181,6 +181,9 @@ export function ProductFormModal({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEditing ? 'แก้ไขข้อมูลสินค้า' : 'ตรวจสอบและแก้ไขข้อมูลก่อนบันทึก'}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#1C1917]/45 backdrop-blur-xs"
       onClick={onClose}
     >
@@ -281,11 +284,10 @@ export function ProductFormModal({
                             key={imgUrl}
                             type="button"
                             onClick={() => updateField('imageUrl', imgUrl)}
-                            className={`rounded-lg overflow-hidden border-2 transition-all ${
-                              form.imageUrl === imgUrl
-                                ? 'border-[#B85D3B] ring-2 ring-[#B85D3B]/20'
-                                : 'border-[#E6DFD4] opacity-75 hover:opacity-100'
-                            }`}
+                            className={`rounded-lg overflow-hidden border-2 transition-all ${form.imageUrl === imgUrl
+                              ? 'border-[#B85D3B] ring-2 ring-[#B85D3B]/20'
+                              : 'border-[#E6DFD4] opacity-75 hover:opacity-100'
+                              }`}
                             title={`เลือกภาพที่ ${idx + 1} เป็นภาพปก`}
                           >
                             <img
@@ -326,13 +328,12 @@ export function ProductFormModal({
                           key={p}
                           type="button"
                           onClick={() => updateField('platform', p)}
-                          className={`py-2.5 px-3 rounded-xl text-xs font-medium border transition-all ${
-                            form.platform === p
-                              ? p === 'shopee'
-                                ? 'bg-[#FFF3EE] text-[#CC4225] border-[#F0B8A6]'
-                                : 'bg-[#26221E] text-white border-[#26221E]'
-                              : 'bg-[#FCFBF8] text-[#6E675E] border-[#E3DCD0] hover:bg-[#F5F1EA]'
-                          }`}
+                          className={`py-2.5 px-3 rounded-xl text-xs font-medium border transition-all ${form.platform === p
+                            ? p === 'shopee'
+                              ? 'bg-[#FFF3EE] text-[#CC4225] border-[#F0B8A6]'
+                              : 'bg-[#26221E] text-white border-[#26221E]'
+                            : 'bg-[#FCFBF8] text-[#6E675E] border-[#E3DCD0] hover:bg-[#F5F1EA]'
+                            }`}
                         >
                           {p === 'shopee' ? 'Shopee' : 'TikTok Shop'}
                         </button>
@@ -518,11 +519,10 @@ export function ProductFormModal({
                         key={u}
                         type="button"
                         onClick={() => updateField('sizeUnit', u)}
-                        className={`px-2 py-0.5 rounded-lg text-[11px] border transition-colors ${
-                          form.sizeUnit === u
-                            ? 'bg-[#26221E] text-white border-[#26221E]'
-                            : 'bg-[#FAF8F4] text-[#6B6359] border-[#E7E0D5] hover:bg-[#EFEAE1]'
-                        }`}
+                        className={`px-2 py-0.5 rounded-lg text-[11px] border transition-colors ${form.sizeUnit === u
+                          ? 'bg-[#26221E] text-white border-[#26221E]'
+                          : 'bg-[#FAF8F4] text-[#6B6359] border-[#E7E0D5] hover:bg-[#EFEAE1]'
+                          }`}
                       >
                         {u}
                       </button>

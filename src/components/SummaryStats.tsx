@@ -135,8 +135,8 @@ export function SummaryStats({
         <div className="surface-card surface-card-hover rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div>
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-[#78716C]">ประมาณการมูลค่าตลาด (GMV)</span>
-              <span className="w-7 h-7 rounded-xl bg-[#EEF7F1] text-[#2F6A47] flex items-center justify-center shrink-0">
+              <span className="text-xs font-medium text-[#665E55]">ประมาณการมูลค่าตลาด (GMV)</span>
+              <span className="w-7 h-7 rounded-xl bg-[#EEF7F1] text-[#265D3D] flex items-center justify-center shrink-0" aria-hidden="true">
                 <CircleDollarSign className="w-4 h-4" />
               </span>
             </div>
@@ -149,20 +149,20 @@ export function SummaryStats({
             <button
               type="button"
               onClick={() => onInspectProduct(topRevenueItem.product)}
-              className="text-left group pt-2.5 border-t border-[#F3EFE8]"
+              className="text-left group pt-2.5 border-t border-[#F3EFE8] rounded-md"
             >
-              <div className="text-[11px] text-[#837B70] flex items-center justify-between">
+              <div className="text-[11px] text-[#665E55] flex items-center justify-between">
                 <span>ตัวทำเงินสูงสุด</span>
-                <span className="font-semibold text-[#2F6A47] tabular-nums">
+                <span className="font-semibold text-[#265D3D] tabular-nums">
                   {formatCompactBaht(topRevenueItem.revenue)}
                 </span>
               </div>
-              <div className="text-xs font-medium text-[#44403C] group-hover:text-[#B85D3B] truncate mt-0.5 transition-colors">
+              <div className="text-xs font-medium text-[#292524] group-hover:text-[#9A4728] truncate mt-0.5 transition-colors">
                 {topRevenueItem.product.productName}
               </div>
             </button>
           ) : (
-            <div className="text-[11px] text-[#A8A29E] pt-2.5 border-t border-[#F3EFE8]">
+            <div className="text-[11px] text-[#665E55] pt-2.5 border-t border-[#F3EFE8]">
               คำนวณจาก ราคาขาย × จำนวนที่ขายแล้ว
             </div>
           )}
@@ -172,8 +172,8 @@ export function SummaryStats({
         <div className="surface-card surface-card-hover rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div>
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-[#78716C]">กลยุทธ์ส่วนลดคู่แข่ง</span>
-              <span className="w-7 h-7 rounded-xl bg-[#FDF2EA] text-[#B85D3B] flex items-center justify-center shrink-0">
+              <span className="text-xs font-medium text-[#665E55]">กลยุทธ์ส่วนลดคู่แข่ง</span>
+              <span className="w-7 h-7 rounded-xl bg-[#FDF2EA] text-[#9A4728] flex items-center justify-center shrink-0" aria-hidden="true">
                 <Percent className="w-4 h-4" />
               </span>
             </div>
@@ -181,7 +181,7 @@ export function SummaryStats({
               <span className="text-[26px] leading-none font-bold tracking-tight text-[#1C1917] tabular-nums">
                 {avgDiscount > 0 ? `-${avgDiscount}%` : '0%'}
               </span>
-              <span className="text-xs text-[#78716C]">
+              <span className="text-xs text-[#665E55]">
                 เฉลี่ย ({discounted.length}/{activeProducts.length} ลดราคา)
               </span>
             </div>
@@ -192,14 +192,14 @@ export function SummaryStats({
               promoSignals.slice(0, 3).map((sig) => (
                 <span
                   key={sig.label}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] bg-[#FAF4EC] text-[#7D5636] border border-[#EFE3D2]"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] bg-[#FAF4EC] text-[#6B4628] border border-[#EFE3D2]"
                 >
                   {sig.label}
                   <span className="font-semibold tabular-nums">{sig.count}</span>
                 </span>
               ))
             ) : (
-              <span className="text-[11px] text-[#A8A29E]">
+              <span className="text-[11px] text-[#665E55]">
                 ยังไม่มีแท็กโปรโมชั่น (ส่งฟรี / โค้ด / Flash Sale)
               </span>
             )}
@@ -210,17 +210,17 @@ export function SummaryStats({
         <div className="surface-card surface-card-hover rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div>
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-[#78716C]">จุดสังเกตที่ต่อยอดได้</span>
+              <span className="text-xs font-medium text-[#665E55]">จุดสังเกตที่ต่อยอดได้</span>
               {weakRatingSeller ? (
-                <span className="w-7 h-7 rounded-xl bg-[#FCF5E7] text-[#B57B1C] flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-xl bg-[#FCF5E7] text-[#946212] flex items-center justify-center shrink-0" aria-hidden="true">
                   <Sparkles className="w-4 h-4" />
                 </span>
               ) : incompleteItem || staleItem ? (
-                <span className="w-7 h-7 rounded-xl bg-[#FDF2EA] text-[#B85D3B] flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-xl bg-[#FDF2EA] text-[#9A4728] flex items-center justify-center shrink-0" aria-hidden="true">
                   <AlertCircle className="w-4 h-4" />
                 </span>
               ) : (
-                <span className="w-7 h-7 rounded-xl bg-[#EEF7F1] text-[#2F6A47] flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-xl bg-[#EEF7F1] text-[#265D3D] flex items-center justify-center shrink-0" aria-hidden="true">
                   <TrendingUp className="w-4 h-4" />
                 </span>
               )}
@@ -302,11 +302,12 @@ export function SummaryStats({
           <div className="flex flex-wrap gap-1.5 my-1">
             <button
               type="button"
+              aria-pressed={selectedCategory === 'all'}
               onClick={() => onSelectCategory('all')}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
                 selectedCategory === 'all'
-                  ? 'bg-[#26221E] text-white'
-                  : 'bg-[#F4F0E9] text-[#5E574E] hover:bg-[#EAE3D7]'
+                  ? 'bg-[#221F1C] text-white'
+                  : 'bg-[#F4F0E9] text-[#44403C] hover:bg-[#EAE3D7]'
               }`}
             >
               ทั้งหมด ({allProducts.length})
@@ -315,13 +316,14 @@ export function SummaryStats({
               <button
                 key={cat}
                 type="button"
+                aria-pressed={selectedCategory === cat}
                 onClick={() =>
                   onSelectCategory(selectedCategory === cat ? 'all' : cat)
                 }
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
                   selectedCategory === cat
-                    ? 'bg-[#B85D3B] text-white'
-                    : 'bg-[#FAF8F4] text-[#423E38] border border-[#E8E1D6] hover:bg-[#F3EFE8]'
+                    ? 'bg-[#9A4728] text-white'
+                    : 'bg-[#FAF8F4] text-[#292524] border border-[#E5DDD0] hover:bg-[#F3EFE8]'
                 }`}
               >
                 {cat} ({count})
@@ -329,7 +331,7 @@ export function SummaryStats({
             ))}
           </div>
 
-          <div className="text-[11px] text-[#9C9488] pt-1 border-t border-[#F3EFE8]">
+          <div className="text-[11px] text-[#665E55] pt-1 border-t border-[#F3EFE8]">
             คลิกหมวดหมู่เพื่อเทียบคู่แข่งสินค้าประเภทเดียวกัน
           </div>
         </div>

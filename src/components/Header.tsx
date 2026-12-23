@@ -77,22 +77,23 @@ export function Header({
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-[#8A8177] hidden sm:block leading-tight mt-0.5">
+            <p className="text-[11px] text-[#665E55] hidden sm:block leading-tight mt-0.5">
               เก็บและวิเคราะห์ราคาคู่แข่ง Shopee &amp; TikTok Shop
             </p>
           </div>
         </div>
 
         {/* Streamlined Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <nav aria-label="แถบเครื่องมือหลัก" className="flex items-center gap-1.5 sm:gap-2">
           {/* 1-Click Bookmarklet Pill */}
           <button
             type="button"
             onClick={onOpenBookmarklet}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-[13px] font-medium bg-[#FBF2EA] text-[#9E492A] border border-[#EED7C3] hover:bg-[#F7E8DA] active:scale-[0.98] transition-all"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 rounded-xl text-xs sm:text-[13px] font-medium bg-[#FBF2EA] text-[#8E3F22] border border-[#EED7C3] hover:bg-[#F5E6D7] transition-colors"
             title="ติดตั้งปุ่ม Bookmarklet เพื่อดึงข้อมูลจากหน้า Shopee / TikTok Shop ใน 1 คลิก"
+            aria-label="ติดตั้งปุ่มดึงข้อมูล 1 คลิก"
           >
-            <Bookmark className="w-3.5 h-3.5" />
+            <Bookmark className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">ดึง 1 คลิก</span>
           </button>
 
@@ -102,19 +103,26 @@ export function Header({
               type="button"
               onClick={() => setExportOpen((o) => !o)}
               disabled={productCount === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-[13px] font-medium bg-white text-[#292524] border border-[#E6DFD4] hover:bg-[#FAF7F2] hover:border-[#D9CFC0] disabled:opacity-45 active:scale-[0.98] transition-all shadow-[0_1px_2px_rgba(28,25,23,0.03)]"
+              aria-expanded={exportOpen}
+              aria-haspopup="menu"
+              aria-label="ส่งออกข้อมูล"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 rounded-xl text-xs sm:text-[13px] font-medium bg-white text-[#1C1917] border border-[#E6DFD4] hover:bg-[#FAF7F2] hover:border-[#D9CFC0] disabled:opacity-45 disabled:cursor-not-allowed transition-colors shadow-[0_1px_2px_rgba(28,25,23,0.03)]"
             >
               {isSyncingSheets ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#B85D3B]" />
+                <Loader2 className="w-4 h-4 animate-spin text-[#B85D3B]" aria-hidden="true" />
               ) : (
-                <Download className="w-3.5 h-3.5 text-[#78716C]" />
+                <Download className="w-4 h-4 text-[#665E55]" aria-hidden="true" />
               )}
               <span className="hidden sm:inline">ส่งออก</span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#A8A29E]" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#665E55]" aria-hidden="true" />
             </button>
 
             {exportOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-[#E6DFD4] shadow-xl shadow-[#1C1917]/10 p-1.5 z-40 animate-modal-in">
+              <div
+                role="menu"
+                aria-label="ตัวเลือกการส่งออกข้อมูล"
+                className="absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-[#E6DFD4] shadow-xl shadow-[#1C1917]/10 p-1.5 z-40 animate-modal-in"
+              >
                 <div className="px-3 py-1.5 text-[11px] font-medium text-[#8C8479] uppercase tracking-wider">
                   ดาวน์โหลดไฟล์ ({productCount} รายการ)
                 </div>
@@ -203,17 +211,18 @@ export function Header({
           <button
             type="button"
             onClick={() => onOpenSettings(hasSheets ? 'sheets' : 'ai')}
-            className="inline-flex items-center justify-center p-2 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-[13px] font-medium bg-white text-[#44403C] border border-[#E6DFD4] hover:bg-[#FAF7F2] hover:border-[#D9CFC0] active:scale-[0.98] transition-all relative shadow-[0_1px_2px_rgba(28,25,23,0.03)]"
+            aria-label="เปิดหน้าตั้งค่า"
+            className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] p-2 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-[13px] font-medium bg-white text-[#292524] border border-[#E6DFD4] hover:bg-[#FAF7F2] hover:border-[#D9CFC0] transition-colors relative shadow-[0_1px_2px_rgba(28,25,23,0.03)]"
             title={
               hasAi || hasSheets
                 ? `ตั้งค่า (${[hasAi && 'AI พร้อมใช้', hasSheets && 'Sheets เชื่อมแล้ว'].filter(Boolean).join(' • ')})`
                 : 'ตั้งค่า AI, Google Sheets และจัดการข้อมูล'
             }
           >
-            <Settings className="w-4 h-4 text-[#78716C]" />
+            <Settings className="w-4 h-4 text-[#665E55]" aria-hidden="true" />
             <span className="hidden md:inline ml-1.5">ตั้งค่า</span>
             {hasIntegrations && (
-              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#2F6A47] ring-2 ring-[#F8F5EF]" />
+              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#265D3D] ring-2 ring-[#F8F5EF]" />
             )}
           </button>
 
@@ -221,12 +230,13 @@ export function Header({
           <button
             type="button"
             onClick={onManualAdd}
-            className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-[13px] font-medium bg-[#221F1C] text-[#FAF8F4] hover:bg-[#35302B] active:scale-[0.98] transition-all shadow-sm"
+            aria-label="เพิ่มสินค้าใหม่"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-[13px] font-medium bg-[#221F1C] text-[#FAF8F4] hover:bg-[#35302B] transition-colors shadow-sm"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">เพิ่มสินค้า</span>
           </button>
-        </div>
+        </nav>
       </div>
     </header>
   );

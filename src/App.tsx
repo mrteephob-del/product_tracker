@@ -396,11 +396,16 @@ export default function App() {
         </div>
       )}
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <main
+        className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 ${
+          selectedIds.length > 0 ? 'pb-24' : ''
+        }`}
+      >
         {/* 1. Smart URL Input & Smart Fallback */}
         <SmartIntakePanel
           settings={settings}
           serverAiAvailable={serverAiAvailable}
+          productCount={products.length}
           onExtracted={(draft, message) => {
             setDraftBanner(message);
             setActiveDraft(draft);
@@ -434,7 +439,7 @@ export default function App() {
         />
       </main>
 
-      <footer className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 border-t border-[#ECE5D9] text-xs text-[#8C8479] flex flex-col sm:flex-row items-center justify-between gap-2">
+      <footer className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 border-t border-[#ECE5D9] text-xs text-[#665E55] flex flex-col sm:flex-row items-center justify-between gap-2">
         <span className="inline-flex items-center gap-2">
           <BrandLogo size="sm" />
           <span>

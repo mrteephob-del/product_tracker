@@ -108,6 +108,9 @@ export function SettingsModal({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="ตั้งค่าและเชื่อมต่อระบบ"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#1C1917]/45 backdrop-blur-xs"
       onClick={onClose}
     >

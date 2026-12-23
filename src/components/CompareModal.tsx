@@ -39,6 +39,9 @@ export function CompareModal({ products, onClose }: CompareModalProps) {
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="เปรียบเทียบสินค้าคู่แข่ง"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#1C1917]/45 backdrop-blur-xs"
       onClick={onClose}
     >

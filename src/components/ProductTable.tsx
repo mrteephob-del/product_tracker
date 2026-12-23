@@ -187,6 +187,32 @@ export function ProductTable({
   const hasActiveFilters =
     Boolean(search.trim()) || platformFilter !== 'all' || categoryFilter !== 'all';
 
+  const [activeSortField, activeSortDir] = sortOption.split(':') as [
+    SortField,
+    SortDirection,
+  ];
+
+  function toggleColumnSort(field: SortField, defaultDir: SortDirection) {
+    if (activeSortField === field) {
+      setSortOption(`${field}:${activeSortDir === 'asc' ? 'desc' : 'asc'}`);
+    } else {
+      setSortOption(`${field}:${defaultDir}`);
+    }
+  }
+
+  // Highlight best value (lowest pricePerUnit) when >=2 filtered products share a comparable unit
+  const bestValueId = useMemo(() => {
+    const withUnit = filteredProducts.filter(
+      (p) => p.pricePerUnit !== null && p.pricePerUnit > 0 && p.sizeUnit
+    );
+    if (withUnit.length < 2) return null;
+    const units = new Set(withUnit.map((p) => p.sizeUnit.trim().toLowerCase()));
+    if (units.size !== 1) return null; // only badge when apples-to-apples same unit!
+    return withUnit.reduce((best, cur) =>
+      (cur.pricePerUnit ?? Infinity) < (best.pricePerUnit ?? Infinity) ? cur : best
+    ).id;
+  }, [filteredProducts]);
+
   function handleConfirmDelete(id: string) {
     onDelete(id);
     setConfirmDeleteId(null);
@@ -211,9 +237,10 @@ export function ProductTable({
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9C9488] hover:text-[#1F1D1A]"
+                aria-label="ล้างคำค้นหา"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#665E55] hover:text-[#1C1917] p-1 rounded-md"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -221,7 +248,7 @@ export function ProductTable({
           {/* Filters & Sort */}
           <div className="flex flex-wrap items-center gap-2">
             {/* Platform Filter Pills */}
-            <div className="inline-flex p-0.5 rounded-xl bg-[#F4F0E9] border border-[#EAE3D7]">
+            <div role="group" aria-label="กรองตามแพลตฟอร์ม" className="inline-flex p-0.5 rounded-xl bg-[#F4F0E9] border border-[#EAE3D7]">
               {(
                 [
                   { id: 'all', label: 'ทั้งหมด' },
@@ -232,11 +259,12 @@ export function ProductTable({
                 <button
                   key={opt.id}
                   type="button"
+                  aria-pressed={platformFilter === opt.id}
                   onClick={() => setPlatformFilter(opt.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                  className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                     platformFilter === opt.id
-                      ? 'bg-white text-[#1F1D1A] shadow-xs'
-                      : 'text-[#6E675E] hover:text-[#1F1D1A]'
+                      ? 'bg-white text-[#1C1917] shadow-xs'
+                      : 'text-[#665E55] hover:text-[#1C1917]'
                   }`}
                 >
                   {opt.label}
@@ -279,30 +307,34 @@ export function ProductTable({
             </div>
 
             {/* View Toggle (Desktop) */}
-            <div className="hidden md:inline-flex p-0.5 rounded-xl bg-[#F4F0E9] border border-[#EAE3D7]">
+            <div role="group" aria-label="สลับมุมมองตารางหรือการ์ด" className="hidden md:inline-flex p-0.5 rounded-xl bg-[#F4F0E9] border border-[#EAE3D7]">
               <button
                 type="button"
+                aria-pressed={viewMode === 'table'}
+                aria-label="มุมมองตาราง"
                 onClick={() => setViewMode('table')}
-                className={`p-1.5 rounded-lg transition-colors ${
+                className={`p-2 rounded-lg transition-colors ${
                   viewMode === 'table'
-                    ? 'bg-white text-[#1F1D1A] shadow-xs'
-                    : 'text-[#7D756B] hover:text-[#1F1D1A]'
+                    ? 'bg-white text-[#1C1917] shadow-xs'
+                    : 'text-[#665E55] hover:text-[#1C1917]'
                 }`}
                 title="มุมมองตาราง"
               >
-                <LayoutList className="w-4 h-4" />
+                <LayoutList className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
+                aria-pressed={viewMode === 'cards'}
+                aria-label="มุมมองการ์ด"
                 onClick={() => setViewMode('cards')}
-                className={`p-1.5 rounded-lg transition-colors ${
+                className={`p-2 rounded-lg transition-colors ${
                   viewMode === 'cards'
-                    ? 'bg-white text-[#1F1D1A] shadow-xs'
-                    : 'text-[#7D756B] hover:text-[#1F1D1A]'
+                    ? 'bg-white text-[#1C1917] shadow-xs'
+                    : 'text-[#665E55] hover:text-[#1C1917]'
                 }`}
                 title="มุมมองการ์ด"
               >
-                <LayoutGrid className="w-4 h-4" />
+                <LayoutGrid className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -403,15 +435,48 @@ export function ProductTable({
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#FAF8F4] border-b border-[#EFEAE1] text-[11px] font-semibold uppercase tracking-wider text-[#837B70]">
+                  <tr className="bg-[#FAF8F4] border-b border-[#EFEAE1] text-[11px] font-semibold uppercase tracking-wider text-[#665E55]">
                     <th className="py-3.5 pl-5 pr-2 w-10">
                       <span className="sr-only">เลือก</span>
                     </th>
                     <th className="py-3.5 px-3 min-w-[260px]">สินค้า &amp; ร้านค้า</th>
                     <th className="py-3.5 px-3 whitespace-nowrap">แพลตฟอร์ม</th>
-                    <th className="py-3.5 px-3 whitespace-nowrap text-right">ราคา &amp; โปรโมชั่น</th>
-                    <th className="py-3.5 px-3 whitespace-nowrap text-right">ขนาด / ราคาต่อหน่วย</th>
-                    <th className="py-3.5 px-3 whitespace-nowrap text-right">รีวิว &amp; ยอดขาย</th>
+                    <th className="py-3.5 px-3 whitespace-nowrap text-right">
+                      <button
+                        type="button"
+                        onClick={() => toggleColumnSort('promoPrice', 'asc')}
+                        className={`inline-flex items-center gap-1 hover:text-[#1C1917] transition-colors ${
+                          activeSortField === 'promoPrice' ? 'text-[#9A4728]' : ''
+                        }`}
+                      >
+                        <span>ราคา &amp; โปรโมชั่น</span>
+                        <ArrowUpDown className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th className="py-3.5 px-3 whitespace-nowrap text-right">
+                      <button
+                        type="button"
+                        onClick={() => toggleColumnSort('pricePerUnit', 'asc')}
+                        className={`inline-flex items-center gap-1 hover:text-[#1C1917] transition-colors ${
+                          activeSortField === 'pricePerUnit' ? 'text-[#9A4728]' : ''
+                        }`}
+                      >
+                        <span>ขนาด / ราคาต่อหน่วย</span>
+                        <ArrowUpDown className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th className="py-3.5 px-3 whitespace-nowrap text-right">
+                      <button
+                        type="button"
+                        onClick={() => toggleColumnSort('soldCount', 'desc')}
+                        className={`inline-flex items-center gap-1 hover:text-[#1C1917] transition-colors ${
+                          activeSortField === 'soldCount' ? 'text-[#9A4728]' : ''
+                        }`}
+                      >
+                        <span>รีวิว &amp; ยอดขาย</span>
+                        <ArrowUpDown className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    </th>
                     <th className="py-3.5 pl-3 pr-5 whitespace-nowrap text-right">จัดการ</th>
                   </tr>
                 </thead>
@@ -628,10 +693,17 @@ export function ProductTable({
 
                         {/* Size & Price per unit */}
                         <td className="py-4 px-3 align-top text-right whitespace-nowrap">
-                          <div className="text-sm font-semibold text-[#B85D3B] tabular-nums">
-                            {formatPricePerUnit(p.pricePerUnit, p.sizeUnit)}
+                          <div className="flex items-center justify-end gap-1.5">
+                            {bestValueId === p.id && (
+                              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#EEF7F1] text-[#265D3D] border border-[#CFE4D6]">
+                                คุ้มสุด/หน่วย
+                              </span>
+                            )}
+                            <span className="text-sm font-semibold text-[#9A4728] tabular-nums">
+                              {formatPricePerUnit(p.pricePerUnit, p.sizeUnit)}
+                            </span>
                           </div>
-                          <div className="text-xs text-[#7D756B] mt-0.5">
+                          <div className="text-xs text-[#665E55] mt-0.5">
                             {p.sizeText || '—'}
                           </div>
                         </td>
@@ -687,18 +759,20 @@ export function ProductTable({
                               <button
                                 type="button"
                                 onClick={() => onEdit(p)}
-                                className="p-2 rounded-xl text-[#736C62] hover:text-[#1F1D1A] hover:bg-[#F3EFE8] transition-colors"
+                                aria-label={`แก้ไข ${p.productName}`}
+                                className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] p-2 rounded-xl text-[#665E55] hover:text-[#1C1917] hover:bg-[#F3EFE8] transition-colors"
                                 title="แก้ไขข้อมูล"
                               >
-                                <Pencil className="w-4 h-4" />
+                                <Pencil className="w-4 h-4" aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(p.id)}
-                                className="p-2 rounded-xl text-[#9C9488] hover:text-[#C84B31] hover:bg-[#FDF2EF] transition-colors"
+                                aria-label={`ลบ ${p.productName}`}
+                                className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] p-2 rounded-xl text-[#665E55] hover:text-[#B83B22] hover:bg-[#FDF2EF] transition-colors"
                                 title="ลบรายการ"
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
                             </div>
                           )}
@@ -970,23 +1044,27 @@ export function ProductTable({
       {/* Image Gallery Lightbox */}
       {lightbox && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F1D1A]/70 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`รูปภาพสินค้า: ${lightbox.title}`}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/70 backdrop-blur-xs"
           onClick={() => setLightbox(null)}
         >
           <div
-            className="w-full max-w-xl bg-white rounded-3xl border border-[#E6DFD4] shadow-2xl overflow-hidden"
+            className="w-full max-w-xl bg-white rounded-3xl border border-[#E5DDD0] shadow-2xl overflow-hidden animate-modal-in"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-3 border-b border-[#EFEAE1] flex items-center justify-between gap-3">
-              <div className="text-xs sm:text-sm font-medium text-[#1F1D1A] truncate">
+              <div className="text-xs sm:text-sm font-medium text-[#1C1917] truncate">
                 {lightbox.title}
               </div>
               <button
                 type="button"
                 onClick={() => setLightbox(null)}
-                className="p-1.5 rounded-xl text-[#7D756B] hover:text-[#1F1D1A] hover:bg-[#F4EFE7]"
+                aria-label="ปิดรูปภาพขนาดใหญ่"
+                className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] p-1.5 rounded-xl text-[#665E55] hover:text-[#1C1917] hover:bg-[#F4EFE7]"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
             <div className="p-4 bg-[#FAF8F4] flex items-center justify-center">

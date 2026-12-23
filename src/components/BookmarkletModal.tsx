@@ -7,6 +7,7 @@ import {
   Sparkles,
   ExternalLink,
   Play,
+  Bookmark,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import {
@@ -97,6 +98,9 @@ Uji Tea House Official Store
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="ติดตั้งปุ่มดึงข้อมูล 1 คลิก Bookmarklet"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#1C1917]/45 backdrop-blur-xs"
       onClick={onClose}
     >
@@ -109,10 +113,10 @@ Uji Tea House Official Store
           <div className="flex items-center gap-3">
             <BrandLogo size="md" />
             <div>
-              <h3 className="text-base sm:text-lg font-semibold text-[#1F1D1A]">
+              <h3 className="text-base sm:text-lg font-semibold text-[#1C1917]">
                 ปุ่มดึงข้อมูล 1 คลิก (Bookmarklet)
               </h3>
-              <p className="text-xs text-[#7D756B]">
+              <p className="text-xs text-[#665E55]">
                 ดึงข้อมูลจากหน้า Shopee / TikTok Shop ที่เปิดอยู่ได้ทันที ไม่ติด Anti-Bot / Login Wall
               </p>
             </div>
@@ -120,9 +124,10 @@ Uji Tea House Official Store
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-[#7D756B] hover:text-[#1F1D1A] hover:bg-[#F4EFE7]"
+            aria-label="ปิดหน้าต่าง Bookmarklet"
+            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] p-2 rounded-xl text-[#665E55] hover:text-[#1C1917] hover:bg-[#F4EFE7]"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -130,8 +135,8 @@ Uji Tea House Official Store
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
           {/* Draggable Bookmarklet Drop Zone */}
           <div className="bg-white rounded-2xl border border-[#E8E1D6] p-5 text-center space-y-3.5">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#FAF3EB] text-[#B85D3B]">
-              <Sparkles className="w-3 h-3" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#FAF3EB] text-[#9A4728]">
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
               ลากปุ่มด้านล่างไปวางบนแถบ Bookmark ของเบราว์เซอร์
             </div>
 
@@ -143,10 +148,11 @@ Uji Tea House Official Store
                 }}
                 draggable
                 title="ลากปุ่มนี้ไปวางบนแถบ Bookmark ของ Chrome / Safari / Edge"
-                className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-[#26221E] text-[#FAF8F4] font-semibold text-sm shadow-md hover:bg-[#3A342E] active:scale-[0.98] transition-all cursor-grab active:cursor-grabbing select-none"
+                className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-[#221F1C] text-[#FAF8F4] font-semibold text-sm shadow-md hover:bg-[#35302B] transition-colors cursor-grab active:cursor-grabbing select-none"
               >
-                <GripHorizontal className="w-4 h-4 text-[#B8AFA3]" />
-                <span>📌 ส่งเข้า PriceLens</span>
+                <GripHorizontal className="w-4 h-4 text-[#B8AFA3]" aria-hidden="true" />
+                <Bookmark className="w-4 h-4 text-[#E5845E]" aria-hidden="true" />
+                <span>ส่งเข้า PriceLens</span>
               </a>
             </div>
 
@@ -214,7 +220,7 @@ Uji Tea House Official Store
                   2
                 </span>
                 <div>
-                  <div className="font-medium text-[#1F1D1A]">คลิก Bookmark “📌 ส่งเข้า PriceLens” 1 ครั้ง</div>
+                  <div className="font-medium text-[#1C1917]">คลิก Bookmark “ส่งเข้า PriceLens” 1 ครั้ง</div>
                   <p className="text-xs text-[#7D756B] mt-0.5">
                     Bookmarklet จะอ่านชื่อสินค้า <strong>รูปภาพสินค้า</strong> ราคาปกติ/โปรโมชั่น ส่วนลด ขนาด ยอดขาย รีวิว ชื่อร้าน, <strong>ข้อมูลจำเพาะของสินค้า</strong> และ <strong>รายละเอียดสินค้า</strong> จากหน้านั้นโดยตรง
                   </p>
