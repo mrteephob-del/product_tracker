@@ -14,6 +14,17 @@ export interface ProductSpecification {
   value: string;
 }
 
+export interface PriceSnapshot {
+  id: string;
+  recordedAt: string;
+  normalPrice: number | null;
+  promoPrice: number | null;
+  discountPercent: number;
+  soldCount: number | null;
+  rating: number | null;
+  promoDetails: string;
+}
+
 export interface CompetitorProduct {
   id: string;
   productName: string;
@@ -37,6 +48,7 @@ export interface CompetitorProduct {
   notes: string;
   imageUrl?: string;
   images?: string[];
+  history: PriceSnapshot[];
   source: ExtractionSource;
   createdAt: string;
   updatedAt: string;
@@ -91,6 +103,7 @@ export type SortField =
   | 'promoPrice'
   | 'pricePerUnit'
   | 'soldCount'
+  | 'monthlySales'
   | 'estRevenue'
   | 'rating'
   | 'discountPercent';

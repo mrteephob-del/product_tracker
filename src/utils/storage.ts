@@ -24,11 +24,30 @@ export function loadProducts(): CompetitorProduct[] {
     if (!Array.isArray(parsed)) return [];
     const cleaned = parsed
       .filter((item) => item && !LEGACY_MOCK_IDS.has(String(item.id || '')))
-      .map((item) => ({
-        ...item,
-        specifications: Array.isArray(item.specifications) ? item.specifications : [],
-        description: typeof item.description === 'string' ? item.description : '',
-      }));
+      .map((item) => {
+        const existingHistory = Array.isArray(item.history) ? item.history : [];
+        const history =
+          existingHistory.length > 0
+            ? existingHistory
+            : [
+                {
+                  id: `init-${item.id || Date.now()}`,
+                  recordedAt: item.updatedAt || item.createdAt || new Date().toISOString(),
+                  normalPrice: item.normalPrice ?? null,
+                  promoPrice: item.promoPrice ?? null,
+                  discountPercent: item.discountPercent ?? 0,
+                  soldCount: item.soldCount ?? null,
+                  rating: item.rating ?? null,
+                  promoDetails: item.promoDetails || '',
+                },
+              ];
+        return {
+          ...item,
+          specifications: Array.isArray(item.specifications) ? item.specifications : [],
+          description: typeof item.description === 'string' ? item.description : '',
+          history,
+        };
+      });
     if (cleaned.length !== parsed.length) {
       localStorage.setItem(PRODUCTS_KEY, JSON.stringify(cleaned));
     }

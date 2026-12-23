@@ -19,6 +19,9 @@ import {
   Check,
   Bookmark,
   Plus,
+  LineChart,
+  TrendingDown,
+  TrendingUp,
 } from 'lucide-react';
 import type {
   CompetitorProduct,
@@ -33,6 +36,7 @@ import {
   formatSoldCount,
   getEffectivePrice,
 } from '../utils/format';
+import { computeProductTrends } from '../utils/history';
 import { PlatformBadge } from './PlatformBadge';
 import { ProductThumbnail } from './ProductThumbnail';
 
@@ -44,6 +48,7 @@ interface ProductTableProps {
   onToggleSelect: (id: string) => void;
   onClearSelection: () => void;
   onOpenCompare: () => void;
+  onOpenHistory: (product: CompetitorProduct) => void;
   onEdit: (product: CompetitorProduct) => void;
   onDelete: (id: string) => void;
   onOpenBookmarklet?: () => void;
@@ -52,12 +57,13 @@ interface ProductTableProps {
 
 const SORT_OPTIONS: { value: `${SortField}:${SortDirection}`; label: string }[] = [
   { value: 'updatedAt:desc', label: 'อัปเดตล่าสุด' },
+  { value: 'monthlySales:desc', label: 'ยอดขาย/เดือน (Velocity): มาก → น้อย' },
   { value: 'estRevenue:desc', label: 'ประมาณการรายได้ (GMV): มาก → น้อย' },
   { value: 'promoPrice:asc', label: 'ราคาโปรฯ: ต่ำ → สูง' },
   { value: 'promoPrice:desc', label: 'ราคาโปรฯ: สูง → ต่ำ' },
   { value: 'pricePerUnit:asc', label: 'ราคาต่อหน่วย: ต่ำ → สูง' },
   { value: 'pricePerUnit:desc', label: 'ราคาต่อหน่วย: สูง → ต่ำ' },
-  { value: 'soldCount:desc', label: 'ยอดขาย: มาก → น้อย' },
+  { value: 'soldCount:desc', label: 'ยอดขายสะสม: มาก → น้อย' },
   { value: 'rating:desc', label: 'คะแนนรีวิว: สูง → ต่ำ' },
   { value: 'discountPercent:desc', label: 'ส่วนลด (%): มาก → น้อย' },
 ];
@@ -79,6 +85,7 @@ export function ProductTable({
   onToggleSelect,
   onClearSelection,
   onOpenCompare,
+  onOpenHistory,
   onEdit,
   onDelete,
   onOpenBookmarklet,
@@ -167,6 +174,9 @@ export function ProductTable({
             return getEffectivePrice(item.promoPrice, item.normalPrice);
           if (field === 'pricePerUnit') return item.pricePerUnit;
           if (field === 'soldCount') return item.soldCount;
+          if (field === 'monthlySales') {
+            return computeProductTrends(item).monthlyVelocity;
+          }
           if (field === 'estRevenue') {
             const p = getEffectivePrice(item.promoPrice, item.normalPrice);
             return p && item.soldCount ? p * item.soldCount : null;
@@ -488,6 +498,7 @@ export function ProductTable({
                       effectivePrice &&
                       p.normalPrice > effectivePrice;
                     const isSelected = selectedIds.includes(p.id);
+                    const trends = computeProductTrends(p);
 
                     return (
                       <tr
@@ -671,21 +682,39 @@ export function ProductTable({
                         <td className="py-4 px-3 align-top text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             {p.discountPercent > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#FDF1EC] text-[#B85D3B] tabular-nums">
+                              <span className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#FDF1EC] text-[#9A4728] tabular-nums">
                                 -{p.discountPercent}%
                               </span>
                             )}
-                            <span className="text-base font-semibold text-[#1F1D1A] tabular-nums">
+                            <span className="text-base font-semibold text-[#1C1917] tabular-nums">
                               {formatBaht(effectivePrice)}
                             </span>
                           </div>
                           {hasDiscount && (
-                            <div className="text-xs text-[#A59D92] line-through tabular-nums mt-0.5">
+                            <div className="text-xs text-[#665E55] line-through tabular-nums mt-0.5">
                               {formatBaht(p.normalPrice)}
                             </div>
                           )}
+                          {trends.priceDelta !== null && trends.priceDelta !== 0 && (
+                            <div
+                              className={`inline-flex items-center gap-0.5 mt-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold tabular-nums ${
+                                trends.priceDelta < 0
+                                  ? 'bg-[#EEF7F1] text-[#265D3D]'
+                                  : 'bg-[#FDF2EA] text-[#9A4728]'
+                              }`}
+                              title="เปลี่ยนแปลงจากราคาที่บันทึกครั้งก่อน"
+                            >
+                              {trends.priceDelta < 0 ? (
+                                <TrendingDown className="w-3 h-3" aria-hidden="true" />
+                              ) : (
+                                <TrendingUp className="w-3 h-3" aria-hidden="true" />
+                              )}
+                              {trends.priceDelta > 0 ? '+' : ''}
+                              {formatBaht(trends.priceDelta)}
+                            </div>
+                          )}
                           {p.promoDetails && (
-                            <div className="text-[11px] text-[#736C62] mt-1 max-w-[200px] ml-auto leading-relaxed">
+                            <div className="text-[11px] text-[#665E55] mt-1 max-w-[200px] ml-auto leading-relaxed">
                               {p.promoDetails}
                             </div>
                           )}
@@ -720,18 +749,27 @@ export function ProductTable({
                               <span className="text-[#A59D92]">—</span>
                             )}
                           </div>
-                          <div className="text-xs text-[#7D756B] tabular-nums mt-0.5">
+                          <div className="text-xs text-[#665E55] tabular-nums mt-0.5">
                             {p.soldCount !== null
                               ? `ขายแล้ว ${formatSoldCount(p.soldCount)}`
                               : 'ไม่ระบุยอดขาย'}
                           </div>
-                          {formatCompactRevenue(effectivePrice, p.soldCount) && (
+                          {trends.monthlyVelocity !== null && trends.monthlyVelocity > 0 ? (
                             <div
-                              className="text-[11px] font-medium text-[#2F6A47] tabular-nums mt-0.5"
-                              title="ประมาณการรายได้ (ราคาขาย × ยอดขาย)"
+                              className="inline-flex items-center justify-end mt-1 px-1.5 py-0.5 rounded-md bg-[#EEF7F1] text-[10px] font-semibold text-[#265D3D] tabular-nums"
+                              title={`อัตราการขายเฉลี่ย ${trends.dailyVelocity} ชิ้น/วัน`}
                             >
-                              GMV {formatCompactRevenue(effectivePrice, p.soldCount)}
+                              ~{formatSoldCount(trends.monthlyVelocity)} ชิ้น/เดือน
                             </div>
+                          ) : (
+                            formatCompactRevenue(effectivePrice, p.soldCount) && (
+                              <div
+                                className="text-[11px] font-medium text-[#265D3D] tabular-nums mt-0.5"
+                                title="ประมาณการรายได้สะสม (ราคาขาย × ยอดขาย)"
+                              >
+                                GMV {formatCompactRevenue(effectivePrice, p.soldCount)}
+                              </div>
+                            )
                           )}
                         </td>
 
@@ -755,7 +793,21 @@ export function ProductTable({
                               </button>
                             </div>
                           ) : (
-                            <div className="inline-flex items-center gap-1">
+                            <div className="inline-flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => onOpenHistory(p)}
+                                aria-label={`ดูประวัติราคาและกราฟของ ${p.productName}`}
+                                className="relative inline-flex items-center justify-center min-w-[38px] min-h-[38px] p-2 rounded-xl text-[#665E55] hover:text-[#265D3D] hover:bg-[#EEF7F1] transition-colors"
+                                title={`ดูประวัติราคา & ยอดขาย (${trends.snapshotCount} ครั้ง)`}
+                              >
+                                <LineChart className="w-4 h-4" aria-hidden="true" />
+                                {trends.snapshotCount >= 2 && (
+                                  <span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#265D3D] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+                                    {trends.snapshotCount}
+                                  </span>
+                                )}
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => onEdit(p)}
@@ -972,11 +1024,21 @@ export function ProductTable({
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
+                        onClick={() => onOpenHistory(p)}
+                        aria-label={`ดูประวัติราคาของ ${p.productName}`}
+                        className="p-2 rounded-lg text-[#665E55] hover:text-[#265D3D] hover:bg-[#EEF7F1]"
+                        title="ดูประวัติราคา & กราฟ"
+                      >
+                        <LineChart className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => onEdit(p)}
-                        className="p-1.5 rounded-lg text-[#6B6359] hover:text-[#1F1D1A] hover:bg-[#EFEAE1]"
+                        aria-label={`แก้ไข ${p.productName}`}
+                        className="p-2 rounded-lg text-[#665E55] hover:text-[#1C1917] hover:bg-[#EFEAE1]"
                         title="แก้ไข"
                       >
-                        <Pencil className="w-4 h-4" />
+                        <Pencil className="w-4 h-4" aria-hidden="true" />
                       </button>
                       {confirmDeleteId === p.id ? (
                         <button

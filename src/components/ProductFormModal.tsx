@@ -7,26 +7,36 @@ import {
   Sparkles,
   ExternalLink,
   Plus,
+  History,
+  TrendingDown,
+  TrendingUp,
+  CopyPlus,
 } from 'lucide-react';
 import {
   COMMON_UNITS,
   DEFAULT_CATEGORIES,
+  type CompetitorProduct,
   type Platform,
   type ProductDraft,
 } from '../types/product';
 import {
   calcDiscountPercent,
   calcPricePerUnit,
+  formatBaht,
   formatPricePerUnit,
+  formatSoldCount,
 } from '../utils/format';
+import { computeDraftDiff } from '../utils/history';
 import { ProductThumbnail } from './ProductThumbnail';
 
 interface ProductFormModalProps {
   draft: ProductDraft | null;
+  matchedProduct?: CompetitorProduct | null;
   bannerMessage?: string;
   existingCategories: string[];
   onClose: () => void;
-  onSave: (draft: ProductDraft) => void;
+  onSwitchToNewRecord?: () => void;
+  onSave: (draft: ProductDraft, recordSnapshot: boolean) => void;
 }
 
 const SOURCE_LABELS: Record<ProductDraft['source'], string> = {
@@ -41,26 +51,33 @@ const SOURCE_LABELS: Record<ProductDraft['source'], string> = {
 
 export function ProductFormModal({
   draft,
+  matchedProduct,
   bannerMessage,
   existingCategories,
   onClose,
+  onSwitchToNewRecord,
   onSave,
 }: ProductFormModalProps) {
   const [form, setForm] = useState<ProductDraft | null>(draft);
+  const [recordSnapshot, setRecordSnapshot] = useState(true);
   const [tagInput, setTagInput] = useState('');
   const [customCategory, setCustomCategory] = useState('');
   const [showCustomCategory, setShowCustomCategory] = useState(false);
 
   useEffect(() => {
     setForm(draft);
+    // Default to logging a snapshot whenever updating via matched clip, or off until metrics change on plain edit
+    setRecordSnapshot(Boolean(matchedProduct || !draft?.id));
     setTagInput('');
     setCustomCategory('');
     setShowCustomCategory(false);
-  }, [draft]);
+  }, [draft, matchedProduct]);
 
   if (!form) return null;
 
   const isEditing = Boolean(form.id);
+  const isDuplicateUpdate = Boolean(matchedProduct && form.id === matchedProduct.id);
+  const diffSummary = matchedProduct ? computeDraftDiff(matchedProduct, form) : null;
   const allCategories = Array.from(
     new Set([...DEFAULT_CATEGORIES, ...existingCategories, ...(form.category ? [form.category] : [])])
   );
@@ -77,6 +94,15 @@ export function ProductFormModal({
       if (!prev) return prev;
       const next = { ...prev, [key]: value };
 
+      if (
+        key === 'normalPrice' ||
+        key === 'promoPrice' ||
+        key === 'soldCount'
+      ) {
+        if (isEditing && !isDuplicateUpdate) {
+          setRecordSnapshot(true);
+        }
+      }
       if (key === 'normalPrice' || key === 'promoPrice') {
         next.discountPercent = calcDiscountPercent(next.normalPrice, next.promoPrice);
       }
@@ -166,17 +192,20 @@ export function ProductFormModal({
       .map((s) => ({ label: s.label.trim(), value: s.value.trim() }))
       .filter((s) => s.label && s.value);
 
-    onSave({
-      ...form,
-      productName: form.productName.trim(),
-      shopName: form.shopName.trim(),
-      specifications: cleanedSpecs,
-      description: form.description.trim(),
-      category: finalCategory,
-      sizeText: finalSizeText,
-      discountPercent: form.discountPercent || liveDiscount,
-      pricePerUnit: livePricePerUnit,
-    });
+    onSave(
+      {
+        ...form,
+        productName: form.productName.trim(),
+        shopName: form.shopName.trim(),
+        specifications: cleanedSpecs,
+        description: form.description.trim(),
+        category: finalCategory,
+        sizeText: finalSizeText,
+        discountPercent: form.discountPercent || liveDiscount,
+        pricePerUnit: livePricePerUnit,
+      },
+      recordSnapshot
+    );
   }
 
   return (
@@ -197,8 +226,12 @@ export function ProductFormModal({
         <div className="px-5 sm:px-6 py-4 bg-white border-b border-[#EAE3D7] flex items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base sm:text-lg font-semibold text-[#1F1D1A]">
-                {isEditing ? 'แก้ไขข้อมูลสินค้า' : 'ตรวจสอบและแก้ไขข้อมูลก่อนบันทึก'}
+              <h3 className="text-base sm:text-lg font-semibold text-[#1C1917]">
+                {isDuplicateUpdate
+                  ? 'อัปเดตประวัติราคาล่าสุด (พบสินค้าเดิม)'
+                  : isEditing
+                    ? 'แก้ไขข้อมูลสินค้า'
+                    : 'ตรวจสอบและแก้ไขข้อมูลก่อนบันทึก'}
               </h3>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#F5F0E8] text-[#6B6359]">
                 <Sparkles className="w-3 h-3 text-[#B85D3B]" />
@@ -250,6 +283,83 @@ export function ProductFormModal({
 
             {/* Main Form Fields */}
             <div className={form.screenshotPreview ? 'lg:col-span-7 space-y-5' : 'space-y-5'}>
+              {/* Duplicate Update Diff Comparison Banner */}
+              {isDuplicateUpdate && diffSummary && (
+                <div className="rounded-2xl bg-[#EEF7F1] border border-[#CFE4D6] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#265D3D]">
+                      <History className="w-4 h-4" aria-hidden="true" />
+                      <span>
+                        เทียบกับครั้งก่อน (ห่างกัน {diffSummary.elapsedDays === 0 ? 'ไม่ถึง 1 วัน' : `${diffSummary.elapsedDays} วัน`})
+                      </span>
+                    </div>
+                    {onSwitchToNewRecord && (
+                      <button
+                        type="button"
+                        onClick={onSwitchToNewRecord}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#265D3D] bg-white px-2.5 py-1 rounded-lg border border-[#C6DFCF] hover:bg-[#F7FBF8] transition-colors"
+                      >
+                        <CopyPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                        บันทึกเป็นรายการ/ตัวเลือกใหม่แยกแทน
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="bg-white/90 rounded-xl p-3 border border-[#D8EADF]">
+                      <div className="text-[11px] text-[#665E55]">ราคาขาย</div>
+                      <div className="mt-1 flex items-center gap-1.5 flex-wrap tabular-nums">
+                        <span className="text-[#665E55]">{formatBaht(diffSummary.oldPrice)}</span>
+                        <span className="text-[#665E55]">→</span>
+                        <span className="font-bold text-[#1C1917]">{formatBaht(diffSummary.newPrice)}</span>
+                        {diffSummary.priceDelta !== null && diffSummary.priceDelta !== 0 ? (
+                          <span
+                            className={`inline-flex items-center gap-0.5 font-semibold ${
+                              diffSummary.priceDelta < 0 ? 'text-[#265D3D]' : 'text-[#9A4728]'
+                            }`}
+                          >
+                            {diffSummary.priceDelta < 0 ? (
+                              <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
+                            ) : (
+                              <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
+                            )}
+                            {diffSummary.priceDelta > 0 ? '+' : ''}
+                            {formatBaht(diffSummary.priceDelta)}
+                            {diffSummary.priceDeltaPercent !== null &&
+                              ` (${diffSummary.priceDeltaPercent > 0 ? '+' : ''}${diffSummary.priceDeltaPercent}%)`}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-[#665E55]">(ราคาคงเดิม)</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="bg-white/90 rounded-xl p-3 border border-[#D8EADF]">
+                      <div className="text-[11px] text-[#665E55]">ยอดขายสะสม</div>
+                      <div className="mt-1 flex items-center gap-1.5 flex-wrap tabular-nums">
+                        <span className="text-[#665E55]">
+                          {diffSummary.oldSold !== null ? formatSoldCount(diffSummary.oldSold) : '—'}
+                        </span>
+                        <span className="text-[#665E55]">→</span>
+                        <span className="font-bold text-[#1C1917]">
+                          {diffSummary.newSold !== null ? formatSoldCount(diffSummary.newSold) : '—'}
+                        </span>
+                        {diffSummary.soldDelta !== null && diffSummary.soldDelta > 0 && (
+                          <span className="font-semibold text-[#265D3D]">
+                            +{diffSummary.soldDelta.toLocaleString('th-TH')} ชิ้น
+                          </span>
+                        )}
+                      </div>
+                      {diffSummary.projectedMonthlySales !== null && (
+                        <div className="text-[11px] font-medium text-[#265D3D] mt-0.5 tabular-nums">
+                          อัตราการขาย ≈ {formatSoldCount(diffSummary.projectedMonthlySales)} ชิ้น/เดือน
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Section 1: Basic Info */}
               <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5 space-y-4">
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#8C8479]">
@@ -772,22 +882,43 @@ export function ProductFormModal({
         </form>
 
         {/* Modal Footer */}
-        <div className="px-5 sm:px-6 py-4 bg-white border-t border-[#EAE3D7] flex items-center justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 rounded-xl text-sm font-medium text-[#5E574E] bg-[#F5F1EA] hover:bg-[#ECE5D9] transition-colors"
-          >
-            ยกเลิก
-          </button>
-          <button
-            type="submit"
-            form="product-preview-form"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium bg-[#26221E] text-[#FAF8F4] hover:bg-[#3A342E] transition-colors shadow-xs"
-          >
-            <Check className="w-4 h-4" />
-            <span>{isEditing ? 'บันทึกการแก้ไข' : 'บันทึกข้อมูล'}</span>
-          </button>
+        <div className="px-5 sm:px-6 py-4 bg-white border-t border-[#EAE3D7] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            {isEditing && (
+              <label className="inline-flex items-center gap-2 text-xs text-[#44403C] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={recordSnapshot}
+                  onChange={(e) => setRecordSnapshot(e.target.checked)}
+                  className="w-4 h-4 rounded accent-[#221F1C]"
+                />
+                <span>บันทึกเป็นจุดประวัติใหม่ (Snapshot) ในวันนี้</span>
+              </label>
+            )}
+          </div>
+          <div className="flex items-center gap-2.5 ml-auto">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[40px] px-4 py-2 rounded-xl text-sm font-medium text-[#44403C] bg-[#F5F1EA] hover:bg-[#ECE5D9] transition-colors"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              form="product-preview-form"
+              className="inline-flex items-center gap-2 min-h-[40px] px-5 py-2 rounded-xl text-sm font-medium bg-[#221F1C] text-[#FAF8F4] hover:bg-[#35302B] transition-colors shadow-xs"
+            >
+              <Check className="w-4 h-4" aria-hidden="true" />
+              <span>
+                {isDuplicateUpdate
+                  ? 'อัปเดตและเก็บประวัติ'
+                  : isEditing
+                    ? 'บันทึกการแก้ไข'
+                    : 'บันทึกข้อมูล'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

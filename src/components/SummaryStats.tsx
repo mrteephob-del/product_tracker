@@ -5,9 +5,11 @@ import {
   Layers,
   AlertCircle,
   TrendingUp,
+  Clock,
 } from 'lucide-react';
 import type { CompetitorProduct } from '../types/product';
 import { formatBaht, getEffectivePrice } from '../utils/format';
+import { computeProductTrends } from '../utils/history';
 
 interface SummaryStatsProps {
   allProducts: CompetitorProduct[];
@@ -15,6 +17,7 @@ interface SummaryStatsProps {
   selectedCategory: string;
   onSelectCategory: (category: string) => void;
   onInspectProduct: (product: CompetitorProduct) => void;
+  onOpenRefreshQueue: () => void;
 }
 
 function formatCompactBaht(value: number): string {
@@ -30,10 +33,28 @@ export function SummaryStats({
   selectedCategory,
   onSelectCategory,
   onInspectProduct,
+  onOpenRefreshQueue,
 }: SummaryStatsProps) {
   if (allProducts.length === 0) return null;
 
-  // 1. Est. Competitor Revenue (GMV = effective price * soldCount)
+  // 1. Est. Monthly Revenue (from velocity) + Est. Lifetime GMV
+  const activeTrends = activeProducts.map((p) => ({
+    product: p,
+    trends: computeProductTrends(p),
+  }));
+
+  const monthlyRevItems = activeTrends
+    .filter((x) => (x.trends.estMonthlyRevenue ?? 0) > 0)
+    .sort(
+      (a, b) =>
+        (b.trends.estMonthlyRevenue ?? 0) - (a.trends.estMonthlyRevenue ?? 0)
+    );
+  const totalEstMonthlyRevenue = monthlyRevItems.reduce(
+    (sum, x) => sum + (x.trends.estMonthlyRevenue ?? 0),
+    0
+  );
+  const topMonthlyItem = monthlyRevItems[0] || null;
+
   const revenueItems = activeProducts
     .map((p) => {
       const price = getEffectivePrice(p.promoPrice, p.normalPrice);
@@ -45,6 +66,8 @@ export function SummaryStats({
 
   const totalEstRevenue = revenueItems.reduce((sum, x) => sum + x.revenue, 0);
   const topRevenueItem = revenueItems[0] || null;
+
+  const staleCount = allProducts.filter((p) => computeProductTrends(p).isStale).length;
 
   // 2. Promo & Discount Playbook
   const discounted = activeProducts.filter((p) => p.discountPercent > 0);
@@ -131,28 +154,57 @@ export function SummaryStats({
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-        {/* Card 1: Est. Market Revenue (GMV) */}
+        {/* Card 1: Est. Monthly Revenue / Lifetime GMV */}
         <div className="surface-card surface-card-hover rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div>
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-[#665E55]">ประมาณการมูลค่าตลาด (GMV)</span>
+              <span className="text-xs font-medium text-[#665E55]">
+                {totalEstMonthlyRevenue > 0
+                  ? 'ประมาณการรายได้/เดือน'
+                  : 'ประมาณการมูลค่าตลาด (GMV)'}
+              </span>
               <span className="w-7 h-7 rounded-xl bg-[#EEF7F1] text-[#265D3D] flex items-center justify-center shrink-0" aria-hidden="true">
                 <CircleDollarSign className="w-4 h-4" />
               </span>
             </div>
             <div className="text-[26px] leading-none font-bold tracking-tight text-[#1C1917] tabular-nums">
-              {totalEstRevenue > 0 ? formatCompactBaht(totalEstRevenue) : '—'}
+              {totalEstMonthlyRevenue > 0
+                ? `${formatCompactBaht(totalEstMonthlyRevenue)}/ด.`
+                : totalEstRevenue > 0
+                  ? formatCompactBaht(totalEstRevenue)
+                  : '—'}
             </div>
+            {totalEstMonthlyRevenue > 0 && totalEstRevenue > 0 && (
+              <div className="text-[11px] text-[#665E55] mt-1 tabular-nums">
+                GMV สะสมรวม {formatCompactBaht(totalEstRevenue)} ({monthlyRevItems.length} รายการมีประวัติ)
+              </div>
+            )}
           </div>
 
-          {topRevenueItem ? (
+          {topMonthlyItem ? (
+            <button
+              type="button"
+              onClick={() => onInspectProduct(topMonthlyItem.product)}
+              className="text-left group pt-2.5 border-t border-[#F3EFE8] rounded-md"
+            >
+              <div className="text-[11px] text-[#665E55] flex items-center justify-between">
+                <span>ทำเงิน/เดือนสูงสุด</span>
+                <span className="font-semibold text-[#265D3D] tabular-nums">
+                  {formatCompactBaht(topMonthlyItem.trends.estMonthlyRevenue ?? 0)}/ด.
+                </span>
+              </div>
+              <div className="text-xs font-medium text-[#292524] group-hover:text-[#9A4728] truncate mt-0.5 transition-colors">
+                {topMonthlyItem.product.productName}
+              </div>
+            </button>
+          ) : topRevenueItem ? (
             <button
               type="button"
               onClick={() => onInspectProduct(topRevenueItem.product)}
               className="text-left group pt-2.5 border-t border-[#F3EFE8] rounded-md"
             >
               <div className="text-[11px] text-[#665E55] flex items-center justify-between">
-                <span>ตัวทำเงินสูงสุด</span>
+                <span>ตัวทำเงินสะสมสูงสุด</span>
                 <span className="font-semibold text-[#265D3D] tabular-nums">
                   {formatCompactBaht(topRevenueItem.revenue)}
                 </span>
@@ -163,7 +215,7 @@ export function SummaryStats({
             </button>
           ) : (
             <div className="text-[11px] text-[#665E55] pt-2.5 border-t border-[#F3EFE8]">
-              คำนวณจาก ราคาขาย × จำนวนที่ขายแล้ว
+              อัปเดตซ้ำเพื่อคำนวณรายได้/เดือน
             </div>
           )}
         </div>
@@ -274,20 +326,33 @@ export function SummaryStats({
             )}
           </div>
 
-          {(weakRatingSeller || staleItem || incompleteItem || deepestDiscount) && (
+          <div className="pt-2 border-t border-[#F3EFE8] flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() =>
-                onInspectProduct(
-                  (weakRatingSeller || staleItem || incompleteItem || deepestDiscount)!
-                )
-              }
-              className="text-left text-[11px] font-medium text-[#B85D3B] hover:underline truncate pt-1.5 border-t border-[#F3EFE8]"
+              onClick={onOpenRefreshQueue}
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#9A4728] hover:text-[#7E371C] transition-colors"
             >
-              ดู/แก้ไข:{' '}
-              {(weakRatingSeller || staleItem || incompleteItem || deepestDiscount)!.productName}
+              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {staleCount > 0
+                  ? `คิวเช็กราคา (${staleCount} ตัวเกิน 7 วัน)`
+                  : 'เปิดคิวเช็กราคารายสัปดาห์ →'}
+              </span>
             </button>
-          )}
+            {(weakRatingSeller || incompleteItem || deepestDiscount) && !staleItem && (
+              <button
+                type="button"
+                onClick={() =>
+                  onInspectProduct(
+                    (weakRatingSeller || incompleteItem || deepestDiscount)!
+                  )
+                }
+                className="text-[11px] font-medium text-[#665E55] hover:text-[#1C1917] shrink-0"
+              >
+                ดูรายการ
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Card 4: Interactive Category Breakdown */}

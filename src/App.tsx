@@ -22,6 +22,7 @@ import {
   parseBookmarkletHash,
   type BookmarkletClipPayload,
 } from './utils/bookmarklet';
+import { createSnapshot, findMatchingProduct } from './utils/history';
 import { Header } from './components/Header';
 import { SmartIntakePanel } from './components/SmartIntakePanel';
 import { SummaryStats } from './components/SummaryStats';
@@ -30,6 +31,8 @@ import { ProductFormModal } from './components/ProductFormModal';
 import { CompareModal } from './components/CompareModal';
 import { SettingsModal } from './components/SettingsModal';
 import { BookmarkletModal } from './components/BookmarkletModal';
+import { HistoryModal } from './components/HistoryModal';
+import { RefreshQueueModal } from './components/RefreshQueueModal';
 import { BrandLogo } from './components/BrandLogo';
 
 interface ToastState {
@@ -44,11 +47,14 @@ export default function App() {
   const [serverAiAvailable, setServerAiAvailable] = useState(false);
 
   const [activeDraft, setActiveDraft] = useState<ProductDraft | null>(null);
+  const [matchedProductId, setMatchedProductId] = useState<string | null>(null);
   const [draftBanner, setDraftBanner] = useState('');
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [compareOpen, setCompareOpen] = useState(false);
+  const [historyProductId, setHistoryProductId] = useState<string | null>(null);
+  const [refreshQueueOpen, setRefreshQueueOpen] = useState(false);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'sheets' | 'ai' | 'data'>('sheets');
@@ -59,6 +65,8 @@ export default function App() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const productsRef = useRef(products);
+  productsRef.current = products;
 
   useEffect(() => {
     saveProducts(products);
@@ -79,7 +87,11 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (activeDraft) setActiveDraft(null);
+        if (activeDraft) {
+          setActiveDraft(null);
+          setMatchedProductId(null);
+        } else if (historyProductId) setHistoryProductId(null);
+        else if (refreshQueueOpen) setRefreshQueueOpen(false);
         else if (compareOpen) setCompareOpen(false);
         else if (bookmarkletOpen) setBookmarkletOpen(false);
         else if (settingsOpen) setSettingsOpen(false);
@@ -87,7 +99,14 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeDraft, compareOpen, bookmarkletOpen, settingsOpen]);
+  }, [
+    activeDraft,
+    historyProductId,
+    refreshQueueOpen,
+    compareOpen,
+    bookmarkletOpen,
+    settingsOpen,
+  ]);
 
   const showToast = useCallback(
     (message: string, type: 'success' | 'error' = 'success') => {
@@ -96,6 +115,45 @@ export default function App() {
       setTimeout(() => {
         setToast((cur) => (cur?.id === id ? null : cur));
       }, 4200);
+    },
+    []
+  );
+
+  const openDraftWithDuplicateDetection = useCallback(
+    (incoming: ProductDraft, message: string) => {
+      const existing = findMatchingProduct(productsRef.current, incoming.productUrl);
+      if (existing) {
+        setMatchedProductId(existing.id);
+        setDraftBanner(
+          'พบสินค้านี้ในรายการของคุณแล้ว — ตรวจสอบส่วนต่างราคา/ยอดขายแล้วกดอัปเดตเพื่อเก็บลงประวัติ'
+        );
+        setActiveDraft({
+          ...incoming,
+          id: existing.id,
+          productName: incoming.productName || existing.productName,
+          shopName: incoming.shopName || existing.shopName,
+          category: incoming.category || existing.category,
+          tags: incoming.tags.length > 0 ? incoming.tags : existing.tags,
+          notes: incoming.notes || existing.notes,
+          sizeText: incoming.sizeText || existing.sizeText,
+          sizeQuantity: incoming.sizeQuantity ?? existing.sizeQuantity,
+          sizeUnit: incoming.sizeUnit || existing.sizeUnit,
+          specifications:
+            incoming.specifications.length > 0
+              ? incoming.specifications
+              : existing.specifications,
+          description: incoming.description || existing.description,
+          imageUrl: incoming.imageUrl || existing.imageUrl,
+          images:
+            incoming.images && incoming.images.length > 0
+              ? incoming.images
+              : existing.images,
+        });
+      } else {
+        setMatchedProductId(null);
+        setDraftBanner(message);
+        setActiveDraft(incoming);
+      }
     },
     []
   );
@@ -127,35 +185,35 @@ export default function App() {
               : d.imageUrl || clip.i
                 ? [d.imageUrl || clip.i || '']
                 : [];
-        setDraftBanner(
+        openDraftWithDuplicateDetection(
+          {
+            productName: d.productName || clip.t || '',
+            platform: (d.platform as Platform) || 'shopee',
+            productUrl: d.productUrl || clip.u || '',
+            normalPrice: d.normalPrice ?? null,
+            promoPrice: d.promoPrice ?? null,
+            discountPercent: d.discountPercent ?? 0,
+            promoDetails: d.promoDetails || '',
+            sizeText: d.sizeText || '',
+            sizeQuantity: d.sizeQuantity ?? null,
+            sizeUnit: d.sizeUnit || '',
+            pricePerUnit: d.pricePerUnit ?? null,
+            rating: d.rating ?? null,
+            soldCount: d.soldCount ?? null,
+            shopName: d.shopName || '',
+            specifications: Array.isArray(d.specifications)
+              ? d.specifications
+              : clip.specs || [],
+            description: d.description || clip.desc || '',
+            category: d.category || '',
+            tags: Array.isArray(d.tags) ? d.tags : [],
+            notes: d.notes || '',
+            imageUrl: d.imageUrl || clip.i || mergedImages[0] || '',
+            images: mergedImages,
+            source: 'bookmarklet',
+          },
           res.message || 'ดึงข้อมูลจาก Bookmarklet เรียบร้อยแล้ว กรุณาตรวจสอบก่อนบันทึก'
         );
-        setActiveDraft({
-          productName: d.productName || clip.t || '',
-          platform: (d.platform as Platform) || 'shopee',
-          productUrl: d.productUrl || clip.u || '',
-          normalPrice: d.normalPrice ?? null,
-          promoPrice: d.promoPrice ?? null,
-          discountPercent: d.discountPercent ?? 0,
-          promoDetails: d.promoDetails || '',
-          sizeText: d.sizeText || '',
-          sizeQuantity: d.sizeQuantity ?? null,
-          sizeUnit: d.sizeUnit || '',
-          pricePerUnit: d.pricePerUnit ?? null,
-          rating: d.rating ?? null,
-          soldCount: d.soldCount ?? null,
-          shopName: d.shopName || '',
-          specifications: Array.isArray(d.specifications)
-            ? d.specifications
-            : clip.specs || [],
-          description: d.description || clip.desc || '',
-          category: d.category || '',
-          tags: Array.isArray(d.tags) ? d.tags : [],
-          notes: d.notes || '',
-          imageUrl: d.imageUrl || clip.i || mergedImages[0] || '',
-          images: mergedImages,
-          source: 'bookmarklet',
-        });
         showToast('รับข้อมูลสินค้าจาก Bookmarklet เรียบร้อยแล้ว');
       } catch {
         showToast('ไม่สามารถแกะข้อมูลจาก Bookmarklet ได้ กรุณาลองอีกครั้ง', 'error');
@@ -163,7 +221,7 @@ export default function App() {
         setIsProcessingClip(false);
       }
     },
-    [showToast]
+    [showToast, openDraftWithDuplicateDetection]
   );
 
   // Listen to incoming #clip=... hash from the Bookmarklet on initial load and subsequent clicks
@@ -204,6 +262,7 @@ export default function App() {
   );
 
   function handleOpenManualAdd() {
+    setMatchedProductId(null);
     setDraftBanner('กรอกข้อมูลสินค้าคู่แข่งใหม่ ระบบจะคำนวณส่วนลดและราคาต่อหน่วยให้อัตโนมัติ');
     setActiveDraft({
       productName: '',
@@ -230,6 +289,7 @@ export default function App() {
   }
 
   function handleEditProduct(product: CompetitorProduct) {
+    setMatchedProductId(null);
     setDraftBanner('แก้ไขรายละเอียดและกดบันทึกเพื่ออัปเดตตารางเปรียบเทียบ');
     setActiveDraft({
       ...product,
@@ -237,42 +297,77 @@ export default function App() {
     });
   }
 
-  function handleSaveDraft(draft: ProductDraft) {
+  function handleSaveDraft(draft: ProductDraft, recordSnapshot: boolean) {
     const now = new Date().toISOString();
+    const nextSnap = createSnapshot({
+      recordedAt: now,
+      normalPrice: draft.normalPrice,
+      promoPrice: draft.promoPrice,
+      discountPercent: draft.discountPercent,
+      soldCount: draft.soldCount,
+      rating: draft.rating,
+      promoDetails: draft.promoDetails,
+    });
 
     if (draft.id) {
       setProducts((prev) =>
-        prev.map((item) =>
-          item.id === draft.id
-            ? {
-                ...item,
-                productName: draft.productName,
-                platform: draft.platform,
-                productUrl: draft.productUrl,
-                normalPrice: draft.normalPrice,
-                promoPrice: draft.promoPrice,
-                discountPercent: draft.discountPercent,
-                promoDetails: draft.promoDetails,
-                sizeText: draft.sizeText,
-                sizeQuantity: draft.sizeQuantity,
-                sizeUnit: draft.sizeUnit,
-                pricePerUnit: draft.pricePerUnit,
-                rating: draft.rating,
-                soldCount: draft.soldCount,
-                shopName: draft.shopName,
-                specifications: draft.specifications,
-                description: draft.description,
-                category: draft.category,
-                tags: draft.tags,
-                notes: draft.notes,
-                imageUrl: draft.imageUrl,
-                images: draft.images,
-                updatedAt: now,
-              }
-            : item
-        )
+        prev.map((item) => {
+          if (item.id !== draft.id) return item;
+          const prevHistory = Array.isArray(item.history) ? item.history : [];
+          let updatedHistory = prevHistory;
+          if (recordSnapshot || prevHistory.length === 0) {
+            updatedHistory = [...prevHistory, nextSnap];
+          } else {
+            // Update the latest snapshot's values in place without creating a new time point
+            const lastIdx = prevHistory.length - 1;
+            updatedHistory = prevHistory.map((s, idx) =>
+              idx === lastIdx
+                ? {
+                    ...s,
+                    normalPrice: draft.normalPrice,
+                    promoPrice: draft.promoPrice,
+                    discountPercent: draft.discountPercent,
+                    soldCount: draft.soldCount,
+                    rating: draft.rating,
+                    promoDetails: draft.promoDetails,
+                  }
+                : s
+            );
+          }
+
+          return {
+            ...item,
+            productName: draft.productName,
+            platform: draft.platform,
+            productUrl: draft.productUrl,
+            normalPrice: draft.normalPrice,
+            promoPrice: draft.promoPrice,
+            discountPercent: draft.discountPercent,
+            promoDetails: draft.promoDetails,
+            sizeText: draft.sizeText,
+            sizeQuantity: draft.sizeQuantity,
+            sizeUnit: draft.sizeUnit,
+            pricePerUnit: draft.pricePerUnit,
+            rating: draft.rating,
+            soldCount: draft.soldCount,
+            shopName: draft.shopName,
+            specifications: draft.specifications,
+            description: draft.description,
+            category: draft.category,
+            tags: draft.tags,
+            notes: draft.notes,
+            imageUrl: draft.imageUrl,
+            images: draft.images,
+            history: updatedHistory,
+            updatedAt: now,
+          };
+        })
       );
-      showToast('อัปเดตข้อมูลสินค้าเรียบร้อยแล้ว');
+      showToast(
+        recordSnapshot
+          ? 'อัปเดตข้อมูลและบันทึกจุดประวัติใหม่เรียบร้อยแล้ว'
+          : 'อัปเดตข้อมูลสินค้าเรียบร้อยแล้ว'
+      );
     } else {
       const newProduct: CompetitorProduct = {
         id:
@@ -300,6 +395,7 @@ export default function App() {
         notes: draft.notes,
         imageUrl: draft.imageUrl,
         images: draft.images,
+        history: [nextSnap],
         source: draft.source,
         createdAt: now,
         updatedAt: now,
@@ -309,6 +405,33 @@ export default function App() {
     }
 
     setActiveDraft(null);
+    setMatchedProductId(null);
+  }
+
+  function handleDeleteSnapshot(productId: string, snapshotId: string) {
+    setProducts((prev) =>
+      prev.map((item) => {
+        if (item.id !== productId) return item;
+        const remaining = (item.history || []).filter((s) => s.id !== snapshotId);
+        if (remaining.length === 0) return item;
+        const sorted = [...remaining].sort(
+          (a, b) => new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime()
+        );
+        const latest = sorted[sorted.length - 1];
+        return {
+          ...item,
+          normalPrice: latest.normalPrice,
+          promoPrice: latest.promoPrice,
+          discountPercent: latest.discountPercent,
+          soldCount: latest.soldCount,
+          rating: latest.rating,
+          promoDetails: latest.promoDetails,
+          history: sorted,
+          updatedAt: latest.recordedAt,
+        };
+      })
+    );
+    showToast('ลบจุดประวัตินั้นเรียบร้อยแล้ว');
   }
 
   function handleDeleteProduct(id: string) {
@@ -407,8 +530,7 @@ export default function App() {
           serverAiAvailable={serverAiAvailable}
           productCount={products.length}
           onExtracted={(draft, message) => {
-            setDraftBanner(message);
-            setActiveDraft(draft);
+            openDraftWithDuplicateDetection(draft, message);
           }}
           onOpenSettings={handleOpenSettings}
           onOpenBookmarklet={() => setBookmarkletOpen(true)}
@@ -421,6 +543,7 @@ export default function App() {
           selectedCategory={categoryFilter}
           onSelectCategory={setCategoryFilter}
           onInspectProduct={handleEditProduct}
+          onOpenRefreshQueue={() => setRefreshQueueOpen(true)}
         />
 
         {/* 3. Dashboard & Comparison Table */}
@@ -432,6 +555,7 @@ export default function App() {
           onToggleSelect={handleToggleSelect}
           onClearSelection={() => setSelectedIds([])}
           onOpenCompare={() => setCompareOpen(true)}
+          onOpenHistory={(p) => setHistoryProductId(p.id)}
           onEdit={handleEditProduct}
           onDelete={handleDeleteProduct}
           onOpenBookmarklet={() => setBookmarkletOpen(true)}
@@ -452,10 +576,43 @@ export default function App() {
       {/* Preview & Edit Form Modal */}
       <ProductFormModal
         draft={activeDraft}
+        matchedProduct={
+          matchedProductId
+            ? products.find((p) => p.id === matchedProductId) || null
+            : null
+        }
         bannerMessage={draftBanner}
         existingCategories={existingCategories}
-        onClose={() => setActiveDraft(null)}
+        onClose={() => {
+          setActiveDraft(null);
+          setMatchedProductId(null);
+        }}
+        onSwitchToNewRecord={() => {
+          setMatchedProductId(null);
+          setDraftBanner('สลับเป็นบันทึกเป็นรายการ/ตัวเลือกใหม่แยกต่างหากแล้ว');
+          setActiveDraft((prev) => (prev ? { ...prev, id: undefined } : prev));
+        }}
         onSave={handleSaveDraft}
+      />
+
+      {/* Price & Sales History Modal */}
+      <HistoryModal
+        product={
+          historyProductId
+            ? products.find((p) => p.id === historyProductId) || null
+            : null
+        }
+        onClose={() => setHistoryProductId(null)}
+        onDeleteSnapshot={handleDeleteSnapshot}
+        onEditProduct={handleEditProduct}
+      />
+
+      {/* Weekly Refresh Queue Modal */}
+      <RefreshQueueModal
+        open={refreshQueueOpen}
+        products={products}
+        onClose={() => setRefreshQueueOpen(false)}
+        onManualUpdate={handleEditProduct}
       />
 
       {/* Side-by-side Compare Modal */}
