@@ -375,7 +375,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F4] text-[#1F1D1A]">
+    <div className="min-h-screen flex flex-col text-[#1C1917]">
       <Header
         productCount={products.length}
         settings={settings}
@@ -429,6 +429,8 @@ export default function App() {
           onOpenCompare={() => setCompareOpen(true)}
           onEdit={handleEditProduct}
           onDelete={handleDeleteProduct}
+          onOpenBookmarklet={() => setBookmarkletOpen(true)}
+          onManualAdd={handleOpenManualAdd}
         />
       </main>
 
@@ -494,7 +496,7 @@ export default function App() {
 
       {/* Floating Toast Notification */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-sm animate-in fade-in slide-in-from-bottom-2">
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm animate-toast-in">
           <div
             className={`flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-lg border text-sm font-medium ${
               toast.type === 'error'

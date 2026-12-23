@@ -269,36 +269,36 @@ export function SmartIntakePanel({
   }
 
   return (
-    <section className="bg-white rounded-3xl border border-[#E8E1D6] shadow-[0_2px_12px_rgba(31,29,26,0.03)] p-5 sm:p-7">
+    <section className="surface-card rounded-3xl p-5 sm:p-7">
       {/* Header row + Segmented Control */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-base sm:text-lg font-semibold text-[#1F1D1A] tracking-tight">
-              ดึงข้อมูลสินค้าคู่แข่ง
+            <h2 className="text-base sm:text-[18px] font-semibold text-[#1C1917] tracking-tight">
+              เพิ่มข้อมูลสินค้าคู่แข่ง
             </h2>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FAF3EB] text-[#B85D3B] border border-[#F0DEC9]">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#FBF2EA] text-[#B85D3B] border border-[#F0DEC9]">
               <Sparkles className="w-3 h-3" />
               Smart Extract
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-[#787066] mt-0.5">
-            วางลิงก์ Shopee / TikTok Shop หรือใช้ Smart Fallback หากหน้าเว็บบล็อกการดึงข้อมูลโดยตรง
+          <p className="text-xs sm:text-[13px] text-[#78716C] mt-1">
+            วางลิงก์สินค้า ก๊อปปี้ข้อความ หรืออัปโหลดแคปหน้าจอ — ระบบคัดแยกข้อมูลและคำนวณราคาต่อหน่วยให้ทันที
           </p>
         </div>
 
         {/* Segmented tabs */}
-        <div className="inline-flex p-1 rounded-2xl bg-[#F4F0E9] border border-[#EAE3D7] self-start md:self-auto">
+        <div className="inline-flex p-1 rounded-2xl bg-[#F3EFE8] border border-[#EAE3D7] self-start md:self-auto">
           <button
             type="button"
             onClick={() => {
               setActiveTab('url');
               setFeedback(null);
             }}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-[13px] font-medium transition-all ${
+            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-[13px] font-medium transition-all ${
               activeTab === 'url'
-                ? 'bg-white text-[#1F1D1A] shadow-xs'
-                : 'text-[#6E675E] hover:text-[#1F1D1A]'
+                ? 'bg-white text-[#1C1917] shadow-xs'
+                : 'text-[#78716C] hover:text-[#1C1917]'
             }`}
           >
             <Link2 className="w-3.5 h-3.5" />
@@ -310,10 +310,10 @@ export function SmartIntakePanel({
               setActiveTab('text');
               setFeedback(null);
             }}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-[13px] font-medium transition-all ${
+            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-[13px] font-medium transition-all ${
               activeTab === 'text'
-                ? 'bg-white text-[#1F1D1A] shadow-xs'
-                : 'text-[#6E675E] hover:text-[#1F1D1A]'
+                ? 'bg-white text-[#1C1917] shadow-xs'
+                : 'text-[#78716C] hover:text-[#1C1917]'
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
@@ -325,10 +325,10 @@ export function SmartIntakePanel({
               setActiveTab('image');
               setFeedback(null);
             }}
-            className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-[13px] font-medium transition-all ${
+            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-[13px] font-medium transition-all ${
               activeTab === 'image'
-                ? 'bg-white text-[#1F1D1A] shadow-xs'
-                : 'text-[#6E675E] hover:text-[#1F1D1A]'
+                ? 'bg-white text-[#1C1917] shadow-xs'
+                : 'text-[#78716C] hover:text-[#1C1917]'
             }`}
           >
             <ImageIcon className="w-3.5 h-3.5" />
@@ -337,12 +337,12 @@ export function SmartIntakePanel({
         </div>
       </div>
 
-      {/* TAB 1: URL INPUT */}
+      {/* TAB 1: URL INPUT (Unified Command Bar) */}
       {activeTab === 'url' && (
         <form onSubmit={handleExtractUrl} className="space-y-3">
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <div className="relative flex-1">
-              <Link2 className="w-4 h-4 text-[#9C9488] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 p-1.5 rounded-2xl bg-[#FAF8F4] border border-[#E5DDD0] focus-within:bg-white focus-within:border-[#B85D3B] focus-within:ring-4 focus-within:ring-[#B85D3B]/10 transition-all">
+            <div className="relative flex-1 flex items-center">
+              <Link2 className="w-4 h-4 text-[#A8A29E] absolute left-3.5 pointer-events-none" />
               <input
                 type="text"
                 value={urlInput}
@@ -350,15 +350,15 @@ export function SmartIntakePanel({
                   setUrlInput(e.target.value);
                   if (feedback) setFeedback(null);
                 }}
-                placeholder="วางลิงก์สินค้า Shopee (shopee.co.th / shp.ee) หรือ TikTok Shop (shop.tiktok.com / vt.tiktok.com)..."
-                className="w-full pl-11 pr-32 py-3.5 rounded-2xl bg-[#FCFBF8] border border-[#E3DCD0] text-sm text-[#1F1D1A] placeholder:text-[#A59D92] focus:outline-none focus:border-[#B85D3B] focus:bg-white focus:ring-4 focus:ring-[#B85D3B]/10 transition-all"
+                placeholder="วางลิงก์สินค้า Shopee หรือ TikTok Shop..."
+                className="w-full pl-10 pr-28 py-2.5 bg-transparent text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:outline-none"
               />
               {/* Auto-detected platform badge inside input */}
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+              <div className="absolute right-2 flex items-center gap-1.5">
                 {detectedFromUrl ? (
                   <PlatformBadge platform={detectedFromUrl} size="sm" />
                 ) : urlInput.trim() ? (
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#F3EFE8] text-[#837B70]">
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#F1ECE3] text-[#78716C]">
                     ตรวจจับอัตโนมัติ
                   </span>
                 ) : null}
@@ -368,7 +368,7 @@ export function SmartIntakePanel({
             <button
               type="submit"
               disabled={isLoading || !urlInput.trim()}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-sm font-medium bg-[#26221E] text-[#FAF8F4] hover:bg-[#3B352F] disabled:opacity-45 disabled:cursor-not-allowed transition-all shadow-xs shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium bg-[#221F1C] text-[#FAF8F4] hover:bg-[#35302B] active:scale-[0.985] disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-xs shrink-0"
             >
               {isLoading ? (
                 <>
@@ -384,20 +384,20 @@ export function SmartIntakePanel({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8A8277] px-1">
-            <span>
-              รองรับลิงก์เต็มและลิงก์ย่อ เช่น <code className="text-[#5C554C]">shopee.co.th</code>,{' '}
-              <code className="text-[#5C554C]">shp.ee</code>,{' '}
-              <code className="text-[#5C554C]">shop.tiktok.com</code>,{' '}
-              <code className="text-[#5C554C]">vt.tiktok.com</code>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8C8479] px-1">
+            <span className="flex items-center gap-1.5 flex-wrap">
+              <span>รองรับ</span>
+              <code className="px-1.5 py-0.5 rounded-md bg-[#F4F0E9] text-[#57534E] text-[11px]">shopee.co.th</code>
+              <code className="px-1.5 py-0.5 rounded-md bg-[#F4F0E9] text-[#57534E] text-[11px]">shop.tiktok.com</code>
+              <code className="px-1.5 py-0.5 rounded-md bg-[#F4F0E9] text-[#57534E] text-[11px]">vt.tiktok.com</code>
             </span>
             <button
               type="button"
               onClick={onOpenBookmarklet}
-              className="inline-flex items-center gap-1 text-[#B85D3B] hover:underline font-medium"
+              className="inline-flex items-center gap-1.5 text-[#B85D3B] hover:text-[#9E4B2D] font-medium transition-colors"
             >
               <Bookmark className="w-3.5 h-3.5" />
-              ติด Login Wall? ใช้ปุ่มดึง 1 คลิก (Bookmarklet) →
+              <span>แนะนำ: ใช้ปุ่มดึง 1 คลิกจากหน้าสินค้าโดยตรง →</span>
             </button>
           </div>
         </form>

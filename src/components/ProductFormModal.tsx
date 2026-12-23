@@ -181,13 +181,13 @@ export function ProductFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#1F1D1A]/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#1C1917]/45 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
         className={`w-full ${
           form.screenshotPreview ? 'max-w-5xl' : 'max-w-3xl'
-        } max-h-[92vh] bg-[#FAF8F4] rounded-3xl border border-[#E6DFD4] shadow-2xl flex flex-col overflow-hidden`}
+        } max-h-[92vh] bg-[#F8F5EF] rounded-3xl border border-[#E5DDD0] shadow-2xl flex flex-col overflow-hidden animate-modal-in`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}

@@ -130,15 +130,17 @@ export function SummaryStats({
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
         {/* Card 1: Est. Market Revenue (GMV) */}
-        <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div className="surface-card surface-card-hover rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div>
-            <div className="flex items-center justify-between text-[#837B70] mb-2">
-              <span className="text-xs font-medium">ประมาณการมูลค่าตลาด (GMV)</span>
-              <CircleDollarSign className="w-4 h-4 text-[#2F6A47]" />
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-[#78716C]">ประมาณการมูลค่าตลาด (GMV)</span>
+              <span className="w-7 h-7 rounded-xl bg-[#EEF7F1] text-[#2F6A47] flex items-center justify-center shrink-0">
+                <CircleDollarSign className="w-4 h-4" />
+              </span>
             </div>
-            <div className="text-2xl font-semibold text-[#1F1D1A] tabular-nums">
+            <div className="text-[26px] leading-none font-bold tracking-tight text-[#1C1917] tabular-nums">
               {totalEstRevenue > 0 ? formatCompactBaht(totalEstRevenue) : '—'}
             </div>
           </div>
@@ -147,7 +149,7 @@ export function SummaryStats({
             <button
               type="button"
               onClick={() => onInspectProduct(topRevenueItem.product)}
-              className="text-left group pt-1.5 border-t border-[#F3EFE8]"
+              className="text-left group pt-2.5 border-t border-[#F3EFE8]"
             >
               <div className="text-[11px] text-[#837B70] flex items-center justify-between">
                 <span>ตัวทำเงินสูงสุด</span>
@@ -155,47 +157,49 @@ export function SummaryStats({
                   {formatCompactBaht(topRevenueItem.revenue)}
                 </span>
               </div>
-              <div className="text-[11px] text-[#423E38] group-hover:text-[#B85D3B] truncate mt-0.5 transition-colors">
+              <div className="text-xs font-medium text-[#44403C] group-hover:text-[#B85D3B] truncate mt-0.5 transition-colors">
                 {topRevenueItem.product.productName}
               </div>
             </button>
           ) : (
-            <div className="text-[11px] text-[#9C9488] pt-1.5 border-t border-[#F3EFE8]">
+            <div className="text-[11px] text-[#A8A29E] pt-2.5 border-t border-[#F3EFE8]">
               คำนวณจาก ราคาขาย × จำนวนที่ขายแล้ว
             </div>
           )}
         </div>
 
         {/* Card 2: Promo & Discount Playbook */}
-        <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div className="surface-card surface-card-hover rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div>
-            <div className="flex items-center justify-between text-[#837B70] mb-2">
-              <span className="text-xs font-medium">กลยุทธ์ส่วนลดคู่แข่ง</span>
-              <Percent className="w-4 h-4 text-[#B85D3B]" />
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-[#78716C]">กลยุทธ์ส่วนลดคู่แข่ง</span>
+              <span className="w-7 h-7 rounded-xl bg-[#FDF2EA] text-[#B85D3B] flex items-center justify-center shrink-0">
+                <Percent className="w-4 h-4" />
+              </span>
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-semibold text-[#1F1D1A] tabular-nums">
+              <span className="text-[26px] leading-none font-bold tracking-tight text-[#1C1917] tabular-nums">
                 {avgDiscount > 0 ? `-${avgDiscount}%` : '0%'}
               </span>
-              <span className="text-xs text-[#837B70]">
-                เฉลี่ย ({discounted.length}/{activeProducts.length} รายการลดราคา)
+              <span className="text-xs text-[#78716C]">
+                เฉลี่ย ({discounted.length}/{activeProducts.length} ลดราคา)
               </span>
             </div>
           </div>
 
-          <div className="pt-1.5 border-t border-[#F3EFE8] flex flex-wrap gap-1.5">
+          <div className="pt-2.5 border-t border-[#F3EFE8] flex flex-wrap gap-1.5">
             {promoSignals.length > 0 ? (
               promoSignals.slice(0, 3).map((sig) => (
                 <span
                   key={sig.label}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-[#FAF5EE] text-[#7D5636] border border-[#EFE3D2]"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] bg-[#FAF4EC] text-[#7D5636] border border-[#EFE3D2]"
                 >
                   {sig.label}
                   <span className="font-semibold tabular-nums">{sig.count}</span>
                 </span>
               ))
             ) : (
-              <span className="text-[11px] text-[#9C9488]">
+              <span className="text-[11px] text-[#A8A29E]">
                 ยังไม่มีแท็กโปรโมชั่น (ส่งฟรี / โค้ด / Flash Sale)
               </span>
             )}
@@ -203,16 +207,22 @@ export function SummaryStats({
         </div>
 
         {/* Card 3: Actionable Opportunity Radar */}
-        <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5 flex flex-col justify-between gap-2">
+        <div className="surface-card surface-card-hover rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div>
-            <div className="flex items-center justify-between text-[#837B70] mb-2">
-              <span className="text-xs font-medium">จุดสังเกตที่ต่อยอดได้</span>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-[#78716C]">จุดสังเกตที่ต่อยอดได้</span>
               {weakRatingSeller ? (
-                <Sparkles className="w-4 h-4 text-[#C68B2C]" />
+                <span className="w-7 h-7 rounded-xl bg-[#FCF5E7] text-[#B57B1C] flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4" />
+                </span>
               ) : incompleteItem || staleItem ? (
-                <AlertCircle className="w-4 h-4 text-[#B85D3B]" />
+                <span className="w-7 h-7 rounded-xl bg-[#FDF2EA] text-[#B85D3B] flex items-center justify-center shrink-0">
+                  <AlertCircle className="w-4 h-4" />
+                </span>
               ) : (
-                <TrendingUp className="w-4 h-4 text-[#2F6A47]" />
+                <span className="w-7 h-7 rounded-xl bg-[#EEF7F1] text-[#2F6A47] flex items-center justify-center shrink-0">
+                  <TrendingUp className="w-4 h-4" />
+                </span>
               )}
             </div>
 
@@ -281,10 +291,12 @@ export function SummaryStats({
         </div>
 
         {/* Card 4: Interactive Category Breakdown */}
-        <div className="bg-white rounded-2xl border border-[#E8E1D6] p-4 sm:p-5 flex flex-col justify-between gap-2">
-          <div className="flex items-center justify-between text-[#837B70]">
-            <span className="text-xs font-medium">เทียบเฉพาะหมวดหมู่</span>
-            <Layers className="w-4 h-4 text-[#8C8479]" />
+        <div className="surface-card surface-card-hover rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-[#78716C]">เทียบเฉพาะหมวดหมู่</span>
+            <span className="w-7 h-7 rounded-xl bg-[#F3EFE8] text-[#57534E] flex items-center justify-center shrink-0">
+              <Layers className="w-4 h-4" />
+            </span>
           </div>
 
           <div className="flex flex-wrap gap-1.5 my-1">

@@ -17,6 +17,8 @@ import {
   ChevronUp,
   Copy,
   Check,
+  Bookmark,
+  Plus,
 } from 'lucide-react';
 import type {
   CompetitorProduct,
@@ -44,6 +46,8 @@ interface ProductTableProps {
   onOpenCompare: () => void;
   onEdit: (product: CompetitorProduct) => void;
   onDelete: (id: string) => void;
+  onOpenBookmarklet?: () => void;
+  onManualAdd?: () => void;
 }
 
 const SORT_OPTIONS: { value: `${SortField}:${SortDirection}`; label: string }[] = [
@@ -77,6 +81,8 @@ export function ProductTable({
   onOpenCompare,
   onEdit,
   onDelete,
+  onOpenBookmarklet,
+  onManualAdd,
 }: ProductTableProps) {
   const [search, setSearch] = useState('');
   const [platformFilter, setPlatformFilter] = useState<'all' | Platform>('all');
@@ -187,9 +193,9 @@ export function ProductTable({
   }
 
   return (
-    <section className="bg-white rounded-3xl border border-[#E8E1D6] shadow-[0_2px_12px_rgba(31,29,26,0.03)] overflow-hidden">
+    <section className="surface-card rounded-3xl overflow-hidden">
       {/* Toolbar */}
-      <div className="p-4 sm:p-5 border-b border-[#EFEAE1] space-y-3.5">
+      <div className="p-4 sm:p-5 border-b border-[#EFEAE1] space-y-3.5 bg-[#FDFCF9]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Search */}
           <div className="relative flex-1 max-w-md">
@@ -351,20 +357,44 @@ export function ProductTable({
 
       {/* Empty State */}
       {filteredProducts.length === 0 ? (
-        <div className="py-16 px-6 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-[#F5F1EA] text-[#9C9488] flex items-center justify-center mx-auto mb-3">
-            <Search className="w-5 h-5" />
+        <div className="py-16 sm:py-20 px-6 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-[#F5F1EA] border border-[#EAE3D7] text-[#9C9488] flex items-center justify-center mx-auto mb-4">
+            <Search className="w-6 h-6" />
           </div>
-          <p className="text-sm font-medium text-[#1F1D1A]">
+          <p className="text-base font-semibold text-[#1C1917]">
             {products.length === 0
-              ? 'ยังไม่มีรายการสินค้าคู่แข่งที่บันทึกไว้'
+              ? 'เริ่มเก็บข้อมูลสินค้าคู่แข่งชิ้นแรกของคุณ'
               : 'ไม่พบสินค้าที่ตรงกับคำค้นหาหรือตัวกรอง'}
           </p>
-          <p className="text-xs text-[#837B70] mt-1">
+          <p className="text-xs sm:text-sm text-[#78716C] mt-1.5 max-w-md mx-auto leading-relaxed">
             {products.length === 0
-              ? 'เริ่มต้นด้วยการวางลิงก์ Shopee / TikTok Shop หรือใช้ Smart Fallback ด้านบน'
+              ? 'ใช้ปุ่มดึง 1 คลิกจากหน้า Shopee / TikTok Shop หรือวางข้อความดิบด้านบนเพื่อสร้างตารางเปรียบเทียบทันที'
               : 'ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองเพื่อดูสินค้าทั้งหมด'}
           </p>
+          {products.length === 0 && (onOpenBookmarklet || onManualAdd) && (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              {onOpenBookmarklet && (
+                <button
+                  type="button"
+                  onClick={onOpenBookmarklet}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-[#B85D3B] text-white hover:bg-[#9E4B2D] active:scale-[0.98] transition-all shadow-xs"
+                >
+                  <Bookmark className="w-4 h-4" />
+                  ติดตั้งปุ่มดึง 1 คลิก
+                </button>
+              )}
+              {onManualAdd && (
+                <button
+                  type="button"
+                  onClick={onManualAdd}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-white text-[#292524] border border-[#E5DDD0] hover:bg-[#FAF7F2] active:scale-[0.98] transition-all"
+                >
+                  <Plus className="w-4 h-4" />
+                  เพิ่มสินค้าด้วยตนเอง
+                </button>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <>
@@ -900,6 +930,43 @@ export function ProductTable({
           </div>
         </>
       )}
+      {/* Floating Bottom Compare Dock when 1+ items selected */}
+      {selectedIds.length > 0 && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 w-full max-w-md pointer-events-none">
+          <div className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[#221F1C]/95 backdrop-blur-md text-[#FAF8F4] shadow-2xl border border-[#3B3630] animate-toast-in">
+            <div className="flex items-center gap-2 text-xs sm:text-sm">
+              <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#B85D3B] text-white text-xs font-bold tabular-nums">
+                {selectedIds.length}
+              </span>
+              <span className="text-[#E7E0D5]">
+                {selectedIds.length < 2
+                  ? 'เลือกอีก 1 รายการเพื่อเทียบ'
+                  : 'รายการพร้อมเปรียบเทียบ'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={selectedIds.length < 2}
+                onClick={onOpenCompare}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF8F4] text-[#1C1917] hover:bg-white disabled:opacity-40 transition-colors"
+              >
+                <Scale className="w-3.5 h-3.5" />
+                เปรียบเทียบ
+              </button>
+              <button
+                type="button"
+                onClick={onClearSelection}
+                className="p-1.5 rounded-lg text-[#A8A29E] hover:text-white hover:bg-white/10 transition-colors"
+                title="ยกเลิกการเลือก"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Image Gallery Lightbox */}
       {lightbox && (
         <div

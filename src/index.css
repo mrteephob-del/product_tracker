@@ -2,24 +2,37 @@
 
 @theme {
   --font-sans: "Plus Jakarta Sans", "IBM Plex Sans Thai", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --color-cream-50: #FCFBF8;
-  --color-cream-100: #FAF8F4;
-  --color-cream-200: #F3EFE8;
-  --color-cream-300: #E7E0D5;
-  --color-ink-900: #1F1D1A;
-  --color-ink-700: #423E38;
-  --color-ink-500: #736C62;
-  --color-ink-400: #9C9488;
+  --color-cream-50: #FDFCF9;
+  --color-cream-100: #F8F5EF;
+  --color-cream-200: #F1ECE3;
+  --color-cream-300: #E5DDD0;
+  --color-ink-900: #1C1917;
+  --color-ink-700: #44403C;
+  --color-ink-500: #78716C;
+  --color-ink-400: #A8A29E;
   --color-accent: #B85D3B;
-  --color-accent-hover: #9F4C2D;
+  --color-accent-hover: #9E4B2D;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: var(--color-cream-100);
+    background-color: #F8F5EF;
     color: var(--color-ink-900);
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-image: radial-gradient(
+      ellipse 80% 45% at 50% -10%,
+      #FFFDF8 0%,
+      #F8F5EF 55%,
+      #F4EFE6 100%
+    );
+    background-attachment: fixed;
+    min-height: 100vh;
   }
 
   button,
@@ -32,16 +45,65 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle custom scrollbars for warm cream aesthetic */
+/* Soft studio elevation */
+.surface-card {
+  background-color: #FFFFFF;
+  border: 1px solid #EAE3D7;
+  box-shadow:
+    0 1px 2px rgba(28, 25, 23, 0.03),
+    0 10px 28px -16px rgba(28, 25, 23, 0.07);
+}
+
+.surface-card-hover {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.surface-card-hover:hover {
+  border-color: #DDD3C3;
+  box-shadow:
+    0 2px 6px rgba(28, 25, 23, 0.04),
+    0 14px 32px -14px rgba(28, 25, 23, 0.1);
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-modal-in {
+  animation: modalIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-toast-in {
+  animation: toastIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Subtle warm scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #F5F2EC;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D8CFC2;
+  background: #D9D0C3;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
