@@ -660,11 +660,9 @@ export function clientExtractUrl(rawUrl: string): ExtractionResponse {
     status: 'blocked',
     source: 'url',
     suggestFallback: true,
-    message: `${
-      platform === 'tiktok' ? 'TikTok Shop' : 'Shopee'
-    } บล็อกการดึงข้อมูลจากลิงก์โดยตรง${
-      slug.productName ? ' — ระบบแกะชื่อสินค้าจากลิงก์ไว้ให้เบื้องต้นแล้ว' : ''
-    } แนะนำให้ใช้ปุ่มดึง 1 คลิก (Bookmarklet) หรือ Smart Fallback ด้านล่างเพื่อดึงข้อมูลครบทุกฟิลด์`,
+    message: `${platform === 'tiktok' ? 'TikTok Shop' : 'Shopee'
+      } บล็อกการดึงข้อมูลจากลิงก์โดยตรง${slug.productName ? ' — ระบบแกะชื่อสินค้าจากลิงก์ไว้ให้เบื้องต้นแล้ว' : ''
+      } แนะนำให้ใช้ปุ่มดึง 1 คลิก (Bookmarklet) หรือ Smart Fallback ด้านล่างเพื่อดึงข้อมูลครบทุกฟิลด์`,
     data: {
       productName: slug.productName || '',
       platform,

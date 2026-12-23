@@ -993,13 +993,11 @@ export async function extractFromUrl(rawUrl, aiConfig = {}) {
         status: 'blocked',
         source: 'url',
         suggestFallback: true,
-        message: `${
-          resolvedPlatform === 'tiktok' ? 'TikTok Shop' : 'Shopee'
-        } บล็อกการดึงข้อมูลจากลิงก์โดยตรง (Anti-Bot/Login Wall)${
-          baseDraft.productName
+        message: `${resolvedPlatform === 'tiktok' ? 'TikTok Shop' : 'Shopee'
+          } บล็อกการดึงข้อมูลจากลิงก์โดยตรง (Anti-Bot/Login Wall)${baseDraft.productName
             ? ' — ระบบแกะชื่อสินค้าจากลิงก์ไว้ให้เบื้องต้นแล้ว'
             : ''
-        } แนะนำให้ใช้ Smart Fallback (วางข้อความดิบ หรือ อัปโหลดแคปหน้าจอ) ด้านล่างเพื่อดึงข้อมูลครบทุกฟิลด์`,
+          } แนะนำให้ใช้ Smart Fallback (วางข้อความดิบ หรือ อัปโหลดแคปหน้าจอ) ด้านล่างเพื่อดึงข้อมูลครบทุกฟิลด์`,
         data: baseDraft,
       };
     }
@@ -1105,9 +1103,8 @@ export async function extractFromUrl(rawUrl, aiConfig = {}) {
       status: 'blocked',
       source: 'url',
       suggestFallback: true,
-      message: `ไม่สามารถเชื่อมต่อหน้าสินค้าได้โดยตรง (${err.name === 'TimeoutError' ? 'หมดเวลาเชื่อมต่อ' : 'แพลตฟอร์มจำกัดการเข้าถึง'})${
-        baseDraft.productName ? ' — แกะชื่อสินค้าจากลิงก์ไว้ให้เบื้องต้นแล้ว' : ''
-      } แนะนำให้ใช้ Smart Fallback (วางข้อความดิบ หรือ อัปโหลดแคปหน้าจอ)`,
+      message: `ไม่สามารถเชื่อมต่อหน้าสินค้าได้โดยตรง (${err.name === 'TimeoutError' ? 'หมดเวลาเชื่อมต่อ' : 'แพลตฟอร์มจำกัดการเข้าถึง'})${baseDraft.productName ? ' — แกะชื่อสินค้าจากลิงก์ไว้ให้เบื้องต้นแล้ว' : ''
+        } แนะนำให้ใช้ Smart Fallback (วางข้อความดิบ หรือ อัปโหลดแคปหน้าจอ)`,
       data: baseDraft,
     };
   }
